@@ -27,6 +27,7 @@ Rien ne sort du poste : le juge est un modele Ollama local.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import math
 import os
@@ -57,33 +58,38 @@ def main() -> int:
 
     path = Path(args.results)
     data = json.loads(path.read_text())
-    for n, r in enumerate(data["results"], 1):
-        started = time.monotonic()
-        notes: dict[str, float | None] = {"faithfulness": None, "answer_accuracy": None}
-        if r["answer"]:
-            for key, compute in (
-                ("faithfulness", lambda r=r: faithfulness.score(
-                    user_input=r["question"], response=r["answer"],
-                    retrieved_contexts=[r.get("context") or "(aucun resultat)"])),
-                ("answer_accuracy", lambda r=r: accuracy.score(
-                    user_input=r["question"], response=r["answer"], reference=r["reference"])),
-            ):  # fmt: skip
-                try:
-                    value = float(compute().value)
-                except Exception as exc:  # noqa: BLE001 - une note manquante ne bloque pas
-                    print(f"    {key} : {type(exc).__name__}")
-                    continue
-                # AnswerAccuracy renvoie NaN au lieu d'une erreur quand l'appel echoue.
-                notes[key] = None if math.isnan(value) else round(value, 2)
-        r["ragas"] = notes
-        print(
-            f"[{n}/{len(data['results'])}] {r['id']} {notes} ({time.monotonic() - started:.0f} s)"
-        )
+    # Une seule boucle asyncio pour tout le jeu : `score()` en ouvre une par appel, et le
+    # client asynchrone, lie a la premiere, echoue ensuite (RuntimeError a partir de la 2e note).
+    asyncio.run(_score_all(data["results"], faithfulness, accuracy))
 
     data["meta"]["ragas_judge"] = args.model
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     print(f"Notes RAGAS ajoutees a {path} ; regenerer le rapport : scripts/run_golden.py --rapport")
     return 0
+
+
+async def _score_all(results: list[dict], faithfulness, accuracy) -> None:  # noqa: ANN001
+    for n, r in enumerate(results, 1):
+        started = time.monotonic()
+        notes: dict[str, float | None] = {"faithfulness": None, "answer_accuracy": None}
+        if r["answer"]:
+            for key, compute in (
+                ("faithfulness", lambda r=r: faithfulness.ascore(
+                    user_input=r["question"], response=r["answer"],
+                    retrieved_contexts=[r.get("context") or "(aucun resultat)"])),
+                ("answer_accuracy", lambda r=r: accuracy.ascore(
+                    user_input=r["question"], response=r["answer"], reference=r["reference"])),
+            ):  # fmt: skip
+                try:
+                    value = float((await compute()).value)
+                except Exception as exc:  # noqa: BLE001 - une note manquante ne bloque pas
+                    print(f"    {key} : {type(exc).__name__}", flush=True)
+                    continue
+                # AnswerAccuracy renvoie NaN au lieu d'une erreur quand l'appel echoue.
+                notes[key] = None if math.isnan(value) else round(value, 2)
+        r["ragas"] = notes
+        print(f"[{n}/{len(results)}] {r['id']} {notes} ({time.monotonic() - started:.0f} s)",
+              flush=True)  # fmt: skip
 
 
 if __name__ == "__main__":

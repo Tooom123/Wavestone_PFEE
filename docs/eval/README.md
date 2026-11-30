@@ -182,6 +182,65 @@ par question) :
   autonome : `uv run scripts/ragas_golden.py` l'installe dans un environnement à part (en-tête
   PEP 723 du script), sans toucher aux dépendances de l'agent.
 
+## Quel juge pour LLM-as-a-judge ? (30/11/2026)
+
+Demande du 17/11 : évaluer la pertinence d'un Qwen généraliste face à un Qwen spécialisé code
+dans le rôle de juge. `scripts/judge_compare.py` les met à l'épreuve sur un jeu où l'on connaît
+la bonne réponse : les 24 vraies réponses du golden dataset, plus une copie de chaque réponse
+juste dont un chiffre attendu est faussé de +37 %. Cela donne 35 réponses, dont 13 en échec
+selon nos métriques. Résultat détaillé : [`juges.md`](juges.md).
+
+| Juge (RAGAS 0.4.3) | Concordance : échecs repérés | Fausses alertes | Fidélité : échecs repérés | Fausses alertes | Durée (35 réponses) |
+|---|---|---|---|---|---|
+| `qwen2.5:14b` (généraliste) | 6/13 | 0/22 | 3/13 | 2/22 | 19 min |
+| `qwen2.5-coder:14b` (code) | 6/13 | 0/22 | 2/13 | 1/22 | 16 min |
+
+**Ce que nous en retenons.**
+
+1. **Pas de différence utile entre les deux.** Concordance identique, fidélité à une réponse
+   près. Le juge code est un peu plus rapide.
+2. **Nous gardons `qwen2.5-coder:14b` comme juge.** Il sert déjà le générateur de code et la
+   critique : pas de modèle de 9 Go en plus à télécharger, à figer dans le verrou ni à alterner
+   en mémoire avec les autres sur un GPU de 12 Go.
+3. **Aucun des deux ne repère un chiffre faux de façon fiable.** Un chiffre faussé de 37 %
+   échappe à la concordance une fois sur deux et à la fidélité presque toujours : le juge voit
+   une réponse plausible et bien rédigée. Cela confirme notre choix : un fait chiffré se vérifie
+   par calcul, et le juge LLM reste un second avis, pour les questions sans réponse attendue.
+
+**Piège corrigé en route.** Le premier passage donnait la fidélité « sans note » sur 34 réponses
+sur 35, pour les deux juges. Nous avons d'abord soupçonné la fenêtre de contexte d'Ollama : à
+16 000 tokens, le résultat était identique. La vraie cause est dans `ragas_golden.py`. La méthode
+`score()` de RAGAS ouvre une boucle asyncio par appel, alors que le client asynchrone reste lié
+à la première : tout échoue à partir de la deuxième note. Le script note désormais tout le jeu
+dans une seule boucle (`ascore`).
+
+## Langfuse couplé à LangChain, en comparaison de RAGAS
+
+Demande du 17/11. Langfuse est une plateforme d'observabilité des LLM (traces, datasets,
+expériences, notes) ; LangChain sert ici à écrire le juge (prompt → `ChatOllama` → JSON). Le
+montage, entièrement local :
+
+- `scripts/langfuse_local.sh up` démarre Langfuse auto-hébergé (`docker/langfuse/`, d'après le
+  `docker-compose` officiel ; interface sur http://localhost:3100). Le script génère les secrets
+  et crée le projet et ses clés au premier démarrage ;
+- `uv run scripts/langfuse_golden.py` charge le jeu de `judge_compare.py` comme **dataset
+  Langfuse**, puis lance une **expérience** : chaque réponse est notée par la chaîne LangChain
+  (concordance et fidélité), chaque appel du juge est tracé, et le verdict de nos métriques est
+  enregistré à côté pour comparaison. Le rappel et les fausses alertes s'ajoutent à
+  [`juges.md`](juges.md).
+
+| | RAGAS | Langfuse + LangChain |
+|---|---|---|
+| Ce que c'est | Une bibliothèque de métriques | Une plateforme : traces, datasets versionnés, expériences, notes, interface |
+| Métriques | Prêtes à l'emploi (fidélité, concordance…), prompts internes | À écrire (ici, un prompt de juge), ou évaluateurs intégrés à configurer |
+| Traçabilité | Aucune : une note par réponse | Chaque appel du juge, son prompt, sa réponse et sa durée, consultables |
+| Comparer deux juges ou deux versions de l'agent | À scripter | Natif : une expérience par juge sur le même dataset |
+| Installation | Une dépendance, environnement isolé (conflits de versions) | Six services Docker (web, worker, Postgres, ClickHouse, Redis, MinIO) |
+| Confidentialité | Locale | Locale si auto-hébergée (Langfuse Cloud enverrait les réponses hors du poste) |
+
+**État au 30/11.** Le montage est prêt mais n'a pas encore tourné : Docker était indisponible
+sur le poste. Les chiffres de Langfuse s'ajouteront à [`juges.md`](juges.md) au premier passage.
+
 ## Limites
 
 - **Une réponse juste peut échouer** si elle exprime le fait autrement que prévu : un écart en
