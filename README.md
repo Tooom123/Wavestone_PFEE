@@ -260,11 +260,13 @@ telecharge ; `uv run python scripts/download_data.py` aussi.
 - [`docs/adr/`](docs/adr/) — les décisions d'architecture et leurs raisons
 - [`docs/git-workflow.md`](docs/git-workflow.md) — branches, PR, livraison
 - [`docs/ci-cd.md`](docs/ci-cd.md) — pipeline, déploiement
-- [`docs/eval/`](docs/eval/) — golden dataset, métriques, test de RAGAS
+- [`docs/eval/`](docs/eval/) — golden dataset, métriques, test de RAGAS, comparaison des juges (`juges.md`), Langfuse
 - [`docs/garde-fous.md`](docs/garde-fous.md) — garde-fous et leur suivi (`agent-data garde-fous`)
 - [`docs/modeles.md`](docs/modeles.md) — versions des modèles figées, mise à jour sous condition (`agent-data modeles`)
 - [`docs/scalabilite.md`](docs/scalabilite.md) — jeux de plusieurs Go : mesures, DuckDB, impact infra et coûts
-- [`docs/finops/`](docs/finops/) — coûts on-premise contre cloud
+- [`docs/finops/`](docs/finops/) — coûts on-premise contre cloud, cloud providers GPU
+- [`docs/cache.md`](docs/cache.md) — cache des réponses et réutilisation du code validé (`agent-data cache`)
+- [`docs/fine-tuning.md`](docs/fine-tuning.md) — démarche de fine-tuning du générateur de code
 
 ## Conventions
 
