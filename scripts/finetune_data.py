@@ -11,6 +11,8 @@ lu tel quel par les outils de fine-tuning courants (TRL, Unsloth, Axolotl).
 
 Sources, sans doublon de question :
   - `docs/eval/resultats.json` : les questions du golden dataset **reussies** ;
+  - `.agent_data/finetune/collecte.jsonl` : les reformulations du golden dataset reussies
+    (`scripts/finetune_collect.py`), la source principale ;
   - le cache des reponses (`CACHE_PATH`) : les analyses acceptees en usage reel.
 
 Le fichier contient du code et des profils (noms de colonnes, statistiques), pas de lignes de
@@ -35,6 +37,7 @@ from agent_data.sandbox import MountedDataset  # noqa: E402
 from agent_data.schemas import AnalysisPlan  # noqa: E402
 
 OUT = ROOT / ".agent_data/finetune/coder.jsonl"
+COLLECTE = ROOT / ".agent_data/finetune/collecte.jsonl"
 
 
 def _csv(dataset: str) -> Path | None:
@@ -64,6 +67,18 @@ def from_golden(path: Path) -> list[tuple[str, AnalysisPlan, Path, str]]:
             plan = AnalysisPlan.model_validate(r["plan"])
             if plan.answerable:
                 out.append((r["question"], plan, csv, r["code"]))
+    return out
+
+
+def from_collecte(path: Path) -> list[tuple[str, AnalysisPlan, Path, str]]:
+    if not path.exists():
+        return []
+    out = []
+    for line in path.read_text().splitlines():
+        r = json.loads(line)
+        csv = _csv(r["dataset"])
+        if r["passed"] and r.get("plan") and r.get("code") and csv:
+            out.append((r["question"], AnalysisPlan.model_validate(r["plan"]), csv, r["code"]))
     return out
 
 
@@ -99,15 +114,19 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     cache = get_settings().cache_path
-    golden, cached = from_golden(Path(args.results)), from_cache(ROOT / cache) if cache else []
+    golden, collected = from_golden(Path(args.results)), from_collecte(COLLECTE)
+    cached = from_cache(ROOT / cache) if cache else []
     seen: set[str] = set()
     rows = []
-    for question, plan, csv, code in golden + cached:
+    for question, plan, csv, code in golden + collected + cached:
         if question in seen:
             continue
         seen.add(question)
         rows.append(example(plan, csv, code))
-    print(f"{len(rows)} exemple(s) : {len(golden)} du golden dataset, {len(cached)} du cache")
+    print(
+        f"{len(rows)} exemple(s) : {len(golden)} du golden dataset, "
+        f"{len(collected)} des reformulations, {len(cached)} du cache"
+    )
     if args.stats or not rows:
         return 0
     out = Path(args.out)

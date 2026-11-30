@@ -28,15 +28,17 @@ Un exemple = le prompt exact du générateur de code (plan, profil, contrat) et 
    le plan et le code de chaque réponse ;
 2. le cache des réponses (`docs/cache.md`) : les analyses acceptées par la critique en usage réel.
 
-20 questions ne suffisent pas : il faut quelques centaines d'exemples. La source prévue, ce sont
-des **paraphrases du golden dataset** : chaque question réalisable est reformulée (10 variantes),
-l'agent y répond, et seuls les codes dont le résultat contient les faits attendus sont gardés.
-La vérité terrain ne change pas avec la formulation, c'est ce qui rend la vérification gratuite.
+20 questions ne suffisent pas : il faut quelques centaines d'exemples. La source principale, ce
+sont des **paraphrases du golden dataset** (`scripts/finetune_collect.py`) : chaque question
+réalisable est reformulée par le planificateur (10 variantes, mêmes chiffres), l'agent y répond,
+et seuls les codes dont le résultat contient les faits attendus sont gardés. La vérité terrain
+ne change pas avec la formulation, c'est ce qui rend la vérification gratuite. La collecte
+reprend où elle s'est arrêtée : elle peut tourner une nuit, en plusieurs fois.
 
 **Pas de fuite vers l'évaluation.** Entraîner sur des paraphrases du golden puis évaluer sur le
-golden mesurerait la mémoire du modèle. Découpage prévu : entraînement sur les paraphrases de
-deux jeux de données, évaluation sur le troisième et sur des questions nouvelles, rédigées
-après l'entraînement.
+golden mesurerait la mémoire du modèle. Découpage : la collecte ne porte que sur `telco_churn` et
+`superstore` ; `personality` reste réservé à l'évaluation, avec des questions nouvelles
+rédigées après l'entraînement.
 
 ## Entraînement et mise en service
 

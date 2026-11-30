@@ -57,6 +57,8 @@ cache.
 
 Une réponse servie par le cache évite un run complet : environ 80 s de GPU et environ 0,29 € au
 coût complet du poste local, soit environ 0,10 € via une API cloud (`docs/finops/`). Le gain
-réel dépend du taux de questions répétées, à mesurer sur un usage réel. L'effet de la
-réutilisation de code (nombre d'essais, durée) reste à mesurer sur des paires de questions
-proches du golden dataset.
+réel dépend du taux de questions répétées, à mesurer sur un usage réel.
+
+Mesures sur des paires de questions proches du golden dataset (réponse exacte, reformulation,
+question piège, réutilisation de code) : [`cache-mesures.md`](cache-mesures.md), produites par
+`scripts/cache_bench.py`.
