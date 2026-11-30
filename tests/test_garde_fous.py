@@ -178,3 +178,30 @@ def test_reponse_du_planificateur_normalisee(csv_ventes: Path, answerable, expec
     payload = json.loads(REFUS) | {"answerable": answerable, "unanswerable_reason": None}
     plan = plan_analysis("q", [profile_csv(csv_ventes)], client=FakeLLM([json.dumps(payload)]))
     assert plan.answerable is expected and plan.unanswerable_reason == ""
+
+
+def test_indice_pour_une_colonne_texte_dans_un_calcul(csv_ventes) -> None:
+    """cmp_seniors : la moyenne d'une colonne Yes/No echoue cinq fois de suite. Le message
+    expurge ne dit plus quelle valeur pose probleme : l'indice le dit, avec ou sans critique."""
+    from agent_data.executor.executor import build_prompt, error_hint
+    from agent_data.profiling import profile_csv
+    from agent_data.sandbox import MountedDataset
+    from agent_data.schemas import AnalysisPlan, Critique
+
+    error = "TypeError: Could not convert string '<valeur masquee>' to numeric"
+    assert "Yes/No" in error_hint(error)
+    assert error_hint("KeyError: 'Region'") == ""
+    plan = AnalysisPlan.model_validate(
+        {
+            "question": "q",
+            "restated_question": "q",
+            "steps": [{"id": "s1", "goal": "g", "method": "m"}],
+        }
+    )
+    profile = profile_csv(csv_ventes)
+    prompt = build_prompt(
+        plan, [profile], [MountedDataset(profile.name, csv_ventes)],
+        critique=Critique(is_satisfactory=False, issues=["Le code a echoue"]),
+        previous_code="df['Churn'].mean()", previous_error=error,
+    )  # fmt: skip
+    assert "Indice : une colonne texte" in prompt

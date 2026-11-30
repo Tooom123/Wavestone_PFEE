@@ -156,6 +156,9 @@ def build_prompt(
             problem = "\n".join(critique.issues) + (
                 f"\nCorrection attendue : {critique.suggestion}" if critique.suggestion else ""
             )
+        hint = error_hint(previous_error)
+        if hint:
+            problem += f"\nIndice : {hint}"
         sections.append(
             "Le code precedent doit etre corrige.\n"
             f"Code precedent :\n```python\n{previous_code}\n```\n"
@@ -173,6 +176,25 @@ def build_prompt(
         sections.append("Produis le script complet qui implemente ce plan.")
 
     return "\n\n".join(s for s in sections if s)
+
+
+#: Erreurs pandas recurrentes, et la correction a suggerer. Le message d'erreur est expurge des
+#: valeurs de donnees (`redact_data_values`) : l'indice redit en clair ce qu'il signifie.
+_HINTS = (
+    (
+        ("could not convert string", "to numeric", "dtype->object", "unsupported operand type"),
+        "une colonne texte est utilisee dans un calcul numerique (moyenne, somme, correlation). "
+        "Verifie son type dans les colonnes ci-dessus et convertis-la avant le calcul : pour une "
+        "colonne Yes/No, `(df['Col'] == 'Yes').astype(int)` ; pour des nombres stockes en texte, "
+        "`pd.to_numeric(df['Col'], errors='coerce')`.",
+    ),
+)
+
+
+def error_hint(error: str | None) -> str:
+    """Un indice de correction deterministe pour une erreur d'execution connue, sinon ''."""
+    text = (error or "").lower()
+    return next((hint for keys, hint in _HINTS if any(k in text for k in keys)), "")
 
 
 def generate_code(
