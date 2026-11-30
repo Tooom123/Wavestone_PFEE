@@ -100,7 +100,48 @@ def render(profile: Profile, h: Hypotheses, measures_name: str) -> str:
         rows.append([s.label, eur(s.monthly(1000)), detail, var or "—", fr(capacity)])
     parts.append(table(["Mode", "Total / mois", "Fixe", "Variable", "Capacité (runs/mois)"], rows))
 
-    parts.append("\n## 3. Points morts\n")
+    parts.append("\n## 3. Cloud providers GPU\n")
+    parts.append(
+        "Le même agent, avec les mêmes modèles, sur un GPU loué. Trois façons de louer : "
+        "instance allumée 24 h/24, allumée aux heures ouvrées, ou démarrée à chaque run et "
+        "facturée à la seconde (« à la demande », quand le fournisseur le permet ; chaque run "
+        f"paie alors {h.cold_start_seconds:.0f} s de démarrage, HYPOTHÈSE). Le débit de chaque "
+        "GPU est ESTIMÉ à partir de notre mesure, par la bande passante mémoire.\n"
+    )
+    rows = []
+    for offer in finops.GPU_OFFERS:
+        for mode in finops.offer_scenarios(profile, h, offer).values():
+            rows.append(
+                [
+                    mode.label,
+                    fr(f"{finops.offer_eur_per_hour(offer, h):.2f} €/h"),
+                    *[cell(mode, v) for v in VOLUMES],
+                    "grille officielle"
+                    if offer.status == "officiel"
+                    else "comparateur, à vérifier",
+                ]
+            )
+    parts.append(
+        table(
+            ["Offre", "Prix", *[fr(f"{v:,} runs/mois") for v in VOLUMES], "Prix"],
+            rows,
+        )
+    )
+    parts.append(
+        "\nRéférences : poste local "
+        + " · ".join(f"{cell(by_key['onprem'], v)} ({fr(f'{v:,}')} runs)" for v in VOLUMES)
+        + " ; API Claude Sonnet 5.5 "
+        + cell(by_key["api-sonnet"], 1000)
+        + " à 1 000 runs.\n\nSources des prix :\n"
+        + "\n".join(
+            f"- {o.provider} {o.instance} ({o.region}) : {fr(str(o.price_per_hour))} "
+            f"{'€ HT' if o.currency == 'EUR' else '$'}/h — {o.source}"
+            for o in finops.GPU_OFFERS
+        )
+        + "\n"
+    )
+
+    parts.append("\n## 4. Points morts\n")
     local = by_key["onprem"]
     rows = []
     for s in all_scenarios:
@@ -119,7 +160,7 @@ def render(profile: Profile, h: Hypotheses, measures_name: str) -> str:
         rows.append([s.label, fr(verdict)])
     parts.append(table(["Comparé au poste local", "Résultat"], rows))
 
-    parts.append("\n## 4. Sensibilité (coût par run à 1 000 runs/mois)\n")
+    parts.append("\n## 5. Sensibilité (coût par run à 1 000 runs/mois)\n")
     for name, title in SENSITIVITY:
         rows = finops.sensitivity(profile, h, name, FACTORS, 1000)
         parts.append(f"**{title}** (valeur de base : {fr(str(asdict(h)[name]))})\n")
@@ -132,7 +173,7 @@ def render(profile: Profile, h: Hypotheses, measures_name: str) -> str:
             + "\n"
         )
 
-    parts.append("## 5. Hypothèses et leur origine\n")
+    parts.append("## 6. Hypothèses et leur origine\n")
     rows = [
         [f"`{name}`", fr(str(value)), PROVENANCE_LABEL[kind], note]
         for name, value in asdict(h).items()

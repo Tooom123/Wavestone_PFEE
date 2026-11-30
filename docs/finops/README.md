@@ -66,6 +66,32 @@ côté GPU), avec les hypothèses par défaut :
    Il ne vaudrait le coup qu'avec un volume qui sature un poste (plus de 15 800 runs par mois),
    ou pour des modèles qui ne tiennent pas dans 12 Go.
 
+### Cloud providers GPU (demande du 17/11)
+
+Le benchmark compare 9 offres de 5 fournisseurs (Scaleway, OVHcloud, AWS, Google Cloud,
+RunPod ; GPU L4, L40S, H100) et trois façons de louer (section 3 de
+[`benchmark.md`](benchmark.md)). À 1 000 runs par mois :
+
+| Mode de location | Coût par run | Lecture |
+|---|---|---|
+| Instance allumée 24 h/24 | 0,65 à 2,22 € | Le GPU attend l'essentiel du temps : plus cher que le poste local (0,288 €) et que toute API. |
+| Instance allumée aux heures ouvrées | 0,29 à 0,67 € | Au mieux au niveau du poste local (L4 chez Google Cloud), saturée au-delà de quelques milliers de runs. |
+| À la demande, facturée à la seconde | 0,20 à 0,22 € | Le GPU ne coûte que 0,02 à 0,04 € par run (calcul + 30 s de démarrage, HYPOTHÈSE) ; le reste est l'exploitation (3 h/mois, HYPOTHÈSE). |
+
+1. **Seule la location à la demande rivalise.** Elle passe sous le poste local à 1 000 runs par
+   mois, reste au-dessus de Haiku 5.5 (0,062 €) et de Sonnet 5.5 (0,103 €), et garde des modèles
+   ouverts et figés. Elle suppose une infrastructure qui démarre une instance par run (ou par
+   rafale de runs) : à mettre en œuvre, non testée ici.
+2. **Le prix du GPU compte peu, l'exploitation beaucoup.** Comme pour le poste local, l'écart
+   entre les offres (0,64 à 2,80 €/h) pèse moins que les heures d'ingénieur supposées.
+3. **Confidentialité.** Avec un GPU loué, le profil et le code partent chez l'hébergeur, comme
+   avec une API, mais les données peuvent rester sur le poste (le sandbox reste local) et
+   l'hébergeur peut être européen (Scaleway, OVHcloud : prix horaires seulement dans ce
+   relevé).
+4. **Prix à confirmer.** Seules les deux offres Scaleway viennent de la grille officielle ; les
+   autres sont lues sur des comparateurs, qui divergent de 10 à 20 % (statut affiché dans le
+   tableau). Une décision demande un devis ou la grille du jour.
+
 **Ce que le benchmark ne dit pas.** Il compare des coûts, pas des résultats. L'argument en
 faveur du local n'est donc pas le prix : c'est la confidentialité (rien ne sort du poste, ce
 que le cadrage Wavestone exige) et la reproductibilité (un modèle figé, pas un modèle retiré
@@ -122,7 +148,9 @@ moins d'un centime d'électricité) et surtout du temps d'ingénieur, compté da
 - Les mesures portent sur **3 cas** de référence et un seul poste : elles donnent un ordre de
   grandeur, pas une distribution. Le golden dataset (point suivant) les fiabilisera.
 - Le débit des GPU loués est **estimé** (la bande passante mémoire, pas un test sur l'instance).
-  Avant toute décision, mesurer sur l'instance visée.
+  Avant toute décision, mesurer sur l'instance visée. L'estimation est prudente : sur notre
+  carte de 12 Go, les deux modèles (environ 19 Go) ne tiennent pas ensemble et sont rechargés à
+  chaque changement de rôle ; sur un GPU de 24 Go ou plus, ils restent chargés.
 - Les prix d'achat actuels des GPU n'ont pas été vérifiés ; le coût du poste est une hypothèse.
 - Ne sont pas comptés : stockage, trafic sortant, licences, support, coût de la panne, temps de
   développement initial. Ils pèsent peu dans un POC et beaucoup dans une plateforme.
