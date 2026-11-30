@@ -238,14 +238,37 @@ montage, entièrement local :
 | Installation | Une dépendance, environnement isolé (conflits de versions) | Six services Docker (web, worker, Postgres, ClickHouse, Redis, MinIO) |
 | Confidentialité | Locale | Locale si auto-hébergée (Langfuse Cloud enverrait les réponses hors du poste) |
 
-**État au 30/11.** Le montage est prêt mais n'a pas encore tourné : Docker était indisponible
-sur le poste. Les chiffres de Langfuse s'ajouteront à [`juges.md`](juges.md) au premier passage.
+**Résultat (01/12/2026, juge `qwen2.5-coder:14b`, même jeu de 35 réponses dont 13 fausses).**
+
+| | Échecs détectés | Fausses alertes | Durée |
+|---|---|---|---|
+| RAGAS `answer_accuracy` | 6 / 13 | 0 / 22 | 16 min |
+| Langfuse + LangChain, concordance | 2 / 13 | 1 / 22 | 2 min |
+| Langfuse + LangChain, fidélité | 2 / 13 | 2 / 22 | 2 min |
+
+Notre juge LangChain, un seul appel par réponse, est huit fois plus rapide que RAGAS, qui
+décompose chaque réponse en plusieurs appels. Il est aussi nettement moins sensible : sur une
+réponse dont un chiffre est faussé de 37 %, il donne le plus souvent une bonne note. Ni l'un ni
+l'autre ne remplace les métriques déterministes du golden dataset, qui détectent 13 sur 13 par
+construction.
+
+**Recommandation.** Garder RAGAS pour la note, et Langfuse pour ce que RAGAS n'offre pas :
+le dataset versionné, une expérience par version de l'agent, et la trace consultable de chaque
+appel du juge. Les deux se combinent : les notes RAGAS peuvent être envoyées comme scores d'une
+expérience Langfuse.
 
 ## Limites
 
 - **Une réponse juste peut échouer** si elle exprime le fait autrement que prévu : un écart en
   points au lieu des deux taux, un arrondi au-delà de la tolérance, une traduction non listée.
   Lire les faits manquants dans `resultats.md` avant de conclure à une erreur de l'agent.
+- **Le sens d'une réponse oui/non n'est pas vérifié** : les métriques contrôlent les chiffres et
+  les libellés, pas le « Oui » ou le « Non » qui les précède. Sur les six questions fermées, la
+  synthèse (`gemma4:e4b`) conclut à l'envers dans 3 cas sur 18 (01/12/2026), toujours sur
+  `cmp_seniors` : « Non, ne résilient pas davantage », chiffres justes à l'appui (41,68 % contre
+  23,65 %). Ni une consigne ajoutée au prompt ni un modèle plus gros ne l'ont corrigé sans
+  dégrader le reste (`docs/modeles.md`, historique). Piste : ajouter au golden un fait
+  « verdict » (oui/non) par question fermée.
 - **Une seule exécution ne suffit pas** : la génération de code varie d'un run à l'autre. Juger
   sur plusieurs passages avant de comparer deux versions de modèles.
 - **La modélisation n'est pas couverte** : une classification ou un clustering n'ont pas de
