@@ -155,10 +155,12 @@ def main(argv: list[str] | None = None) -> int:
             continue
         started = time.monotonic()
         answer, artifacts, error, iterations = "", [], "", 0
+        plan, code = None, ""
         trace = RunTrace()
         try:
             state = stage1.run(case.question, [csv], approve_plan=lambda _: True, trace=trace)
             artifacts, iterations = state.artifacts, state.iteration
+            plan, code = state.plan, state.code or ""
             if state.plan is not None:
                 answer = synthesize(
                     state.plan, artifacts, client=stage1.clients["synthesis"], trace=trace
@@ -195,6 +197,9 @@ def main(argv: list[str] | None = None) -> int:
                 "iterations": iterations,
                 "artifacts": len(artifacts),
                 "guardrails": trace.guardrails,
+                # Plan et code retenus : matiere du fine-tuning (scripts/finetune_data.py).
+                "plan": plan.model_dump(mode="json") if plan is not None else None,
+                "code": code,
                 # Ce que la synthese a vu : sert de contexte a scripts/ragas_golden.py.
                 "context": describe_artifacts(artifacts, max_rows=50),
                 # Les resultats hors donnees brutes : de quoi re-noter sans relancer l'agent.
