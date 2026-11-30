@@ -69,6 +69,16 @@ CATALOG: list[GpuSpec] = [
         "Scaleway, 1 L40S, € HT/h (grille officielle)",
     ),
     GpuSpec(
+        "l4",
+        "L4",
+        24,
+        "GDDR6",
+        300.0,
+        72,
+        "datacenter",
+        "Location",
+    ),
+    GpuSpec(
         "a100",
         "A100 80 Go (SXM4)",
         80,

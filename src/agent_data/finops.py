@@ -62,6 +62,7 @@ class Hypotheses:
     l40s_speedup: float = 1.71  # 864 / 504,2 Go/s : estimation, pas une mesure
     h100_speedup: float = 6.64  # 3 350 / 504,2 Go/s : estimation, pas une mesure
     office_hours_per_month: float = 176.0  # 8 h x 22 jours
+    cold_start_seconds: float = 30.0  # chargement des modeles a chaque run a la demande
     # --- API de LLM (USD par million de tokens)
     usd_to_eur: float = 0.86
     # --- Exploitation (en heures par mois)
@@ -91,6 +92,11 @@ PROVENANCE: dict[str, tuple[str, str]] = {
     "l40s_speedup": ("estimation", "Rapport des bandes passantes mémoire, pas une mesure"),
     "h100_speedup": ("estimation", "Rapport des bandes passantes mémoire, pas une mesure"),
     "office_hours_per_month": ("hypothese", "Instance allumée 8 h par jour ouvré"),
+    "cold_start_seconds": (
+        "hypothese",
+        "GPU à la demande (facturé à la seconde) : démarrage et chargement des ~19 Go de "
+        "modèles à chaque run, non mesuré",
+    ),
     "usd_to_eur": ("hypothese", "Taux de change de travail, à remplacer par le taux du jour"),
     "ops_hours_onprem": (
         "hypothese",
@@ -231,6 +237,91 @@ def scenarios(profile: Profile, h: Hypotheses | None = None) -> list[Scenario]:
         ),
     ]
     out += [api(profile, h, price) for price in API_PRICES]
+    return out
+
+
+@dataclass(frozen=True)
+class GpuOffer:
+    """Une offre de GPU loue chez un cloud provider."""
+
+    provider: str
+    gpu: str  # cle de `gpu_catalog.CATALOG`
+    instance: str
+    price_per_hour: float
+    currency: str  # "EUR" (HT) ou "USD"
+    region: str
+    per_second: bool  # facturation a la seconde : utilisable a la demande
+    status: str  # "officiel" (grille du fournisseur) ou "agregateur" (a verifier)
+    source: str
+
+
+#: Releves de novembre 2026. « agregateur » : prix lu sur un comparateur tiers, a confirmer
+#: sur la grille du fournisseur avant toute decision (les comparateurs divergent de 10 a 20 %).
+GPU_OFFERS: tuple[GpuOffer, ...] = (
+    GpuOffer("Scaleway", "l40s", "L40S-1-48G", 1.40, "EUR", "Paris", False, "officiel",
+             "scaleway.com, grille publique GPU, relevée le 05/11/2026"),
+    GpuOffer("Scaleway", "h100", "H100-1-80G", 2.73, "EUR", "Paris", False, "officiel",
+             "scaleway.com, grille publique GPU, relevée le 05/11/2026"),
+    GpuOffer("OVHcloud", "l40s", "l40s-90", 1.40, "EUR", "Gravelines / Roubaix", False,
+             "agregateur", "dev.to/neurau_tech, d'après la grille OVHcloud du 20/11/2026"),
+    GpuOffer("OVHcloud", "h100", "h100-380", 2.80, "EUR", "Gravelines / Roubaix", False,
+             "agregateur", "dev.to/neurau_tech, d'après la grille OVHcloud du 20/11/2026"),
+    GpuOffer("AWS", "l4", "g6.xlarge", 1.0216, "USD", "eu-west-3 (Paris)", True, "agregateur",
+             "doit.com, g6.xlarge à la demande en eu-west-3, novembre 2026"),
+    GpuOffer("AWS", "l40s", "g6e.xlarge", 1.861, "USD", "us-east-1 (Paris non publié)", True,
+             "agregateur", "instances.vantage.sh, g6e.xlarge à la demande, novembre 2026"),
+    GpuOffer("Google Cloud", "l4", "g2-standard-4", 0.743, "USD", "europe-west4 (Pays-Bas)",
+             True, "agregateur", "sparecores.com, g2-standard-4 à la demande, novembre 2026"),
+    GpuOffer("RunPod", "l40s", "Secure Cloud L40S", 1.09, "USD", "UE / US", True, "agregateur",
+             "northflank.com et spheron.network, Secure Cloud, novembre 2026"),
+    GpuOffer("RunPod", "h100", "Secure Cloud H100 PCIe", 2.89, "USD", "UE / US", True,
+             "agregateur", "northflank.com et spheron.network, Secure Cloud, novembre 2026"),
+)  # fmt: skip
+
+
+def offer_eur_per_hour(offer: GpuOffer, h: Hypotheses) -> float:
+    return offer.price_per_hour * (h.usd_to_eur if offer.currency == "USD" else 1.0)
+
+
+def offer_speedup(offer: GpuOffer, profile: Profile) -> float:
+    """Debit relatif au GPU de reference, estime par la bande passante memoire."""
+    from agent_data.gpu_catalog import CATALOG
+
+    spec = next(g for g in CATALOG if g.key == offer.gpu)
+    return spec.bandwidth_gbs / profile.reference_bandwidth_gbs
+
+
+def on_demand(profile: Profile, h: Hypotheses, offer: GpuOffer) -> Scenario:
+    """GPU facture a la seconde, demarre pour chaque run : pas de cout fixe d'instance,
+    mais un demarrage (chargement des modeles) paye a chaque run."""
+    seconds = profile.seconds / offer_speedup(offer, profile) + h.cold_start_seconds
+    return Scenario(
+        key=f"{offer.provider}-{offer.gpu}-demande".lower().replace(" ", "-"),
+        label=f"{offer.provider} {offer.instance}, à la demande",
+        fixed={"exploitation": h.ops_hours_cloud_gpu * h.ops_eur_per_hour},
+        variable={"instance": seconds * offer_eur_per_hour(offer, h) / 3600},
+    )
+
+
+def offer_scenarios(profile: Profile, h: Hypotheses, offer: GpuOffer) -> dict[str, Scenario]:
+    """Les modes de location d'une offre : 24 h/24, heures ouvrees, et a la demande."""
+    out = {
+        mode: cloud_gpu(
+            profile,
+            h,
+            key=f"{offer.provider}-{offer.gpu}-{mode}".lower().replace(" ", "-"),
+            label=f"{offer.provider} {offer.instance}, {label}",
+            eur_per_hour=offer_eur_per_hour(offer, h),
+            speedup=offer_speedup(offer, profile),
+            hours=hours,
+        )
+        for mode, label, hours in (
+            ("24-7", "24 h/24", HOURS_PER_MONTH),
+            ("bureau", "heures ouvrées", h.office_hours_per_month),
+        )
+    }
+    if offer.per_second:
+        out["demande"] = on_demand(profile, h, offer)
     return out
 
 
