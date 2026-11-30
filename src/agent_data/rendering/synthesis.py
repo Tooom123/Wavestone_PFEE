@@ -7,8 +7,14 @@ reproductible.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from agent_data.llm import LLMClient, get_client
+from agent_data.rendering.fidelity import contradicted_findings, unsupported_claims
 from agent_data.schemas import AnalysisPlan, Artifact
+
+if TYPE_CHECKING:
+    from agent_data.graph import RunTrace
 
 SYSTEM_PROMPT = """Tu restitues des resultats d'analyse a un decideur non technique.
 
@@ -34,6 +40,16 @@ Resultats obtenus :
 {artifacts}
 
 Redige la reponse au decideur en 3 a 6 phrases."""
+
+_RETRY = """
+
+Ta reponse precedente :
+{answer}
+
+Elle cite des chiffres ou des annees absents des resultats : {claims}. Reecris-la en ne citant \
+que des chiffres et des annees qui figurent dans les resultats ci-dessus."""
+
+_UNVERIFIED = " (Chiffres non retrouves dans les resultats, a verifier : {claims}.)"
 
 
 #: Au-dela de cette proportion de valeurs distinctes, une colonne texte est suspecte.
@@ -124,8 +140,14 @@ def synthesize(
     artifacts: list[Artifact],
     *,
     client: LLMClient | None = None,
+    trace: RunTrace | None = None,
 ) -> str:
-    """Produit la reponse en langage naturel destinee au decideur."""
+    """Produit la reponse en langage naturel destinee au decideur.
+
+    Deux garde-fous de fidelite (voir `rendering/fidelity.py`) : les constats contredits par
+    une table sont ecartes avant la redaction ; une reponse qui cite un chiffre absent des
+    resultats est reecrite une fois, puis signalee si le defaut persiste.
+    """
     if not plan.answerable:
         return abstention(plan)
     if not artifacts:
@@ -134,14 +156,36 @@ def synthesize(
             "La question doit etre reformulee ou les donnees completees."
         )
 
+    contradicted = contradicted_findings(artifacts)
+    if contradicted:
+        artifacts = [a for a in artifacts if a not in contradicted]
+        if trace is not None:
+            trace.block("synthesis", "constat_contredit", "; ".join(a.title for a in contradicted))
+
     client = client or get_client()
+    assumptions = "\n".join(f"  - {a}" for a in plan.assumptions) or "  (aucune)"
     prompt = _TEMPLATE.format(
         question=plan.question,
         restated=plan.restated_question,
-        assumptions="\n".join(f"  - {a}" for a in plan.assumptions) or "  (aucune)",
+        assumptions=assumptions,
         artifacts=describe_artifacts(artifacts),
     )
-    return client.complete(prompt, system=SYSTEM_PROMPT)
+    context = f"{plan.question} {plan.restated_question} {assumptions}"
+    answer = client.complete(prompt, system=SYSTEM_PROMPT)
+    claims = unsupported_claims(answer, artifacts, context)
+    if not claims:
+        return answer
+
+    if trace is not None:
+        trace.block("synthesis", "chiffre_non_etaye", ", ".join(claims))
+    retry = prompt + _RETRY.format(answer=answer, claims=", ".join(claims))
+    answer = client.complete(retry, system=SYSTEM_PROMPT)
+    claims = unsupported_claims(answer, artifacts, context)
+    if claims:
+        if trace is not None:
+            trace.block("synthesis", "chiffre_signale", ", ".join(claims))
+        answer = answer.rstrip() + _UNVERIFIED.format(claims=", ".join(claims))
+    return answer
 
 
 def abstention(plan: AnalysisPlan) -> str:

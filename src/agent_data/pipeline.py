@@ -31,5 +31,7 @@ def analyze(
 
     if trace is not None:
         trace.emit("stage", name="synthesis", model=stage1.settings.model_for("synthesis"))
-    synthesis = synthesize(state.plan, state.artifacts, client=stage1.clients["synthesis"])
+    synthesis = synthesize(
+        state.plan, state.artifacts, client=stage1.clients["synthesis"], trace=trace
+    )
     return Report.build(state.plan, state.artifacts, synthesis), state
