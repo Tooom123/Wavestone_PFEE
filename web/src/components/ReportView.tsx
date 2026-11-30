@@ -66,6 +66,15 @@ export function ReportView({ report, model, metrics }: { report: Report; model?:
           </div>
         </>
       )}
+      {metrics?.cache && (
+        <p className="cache-note">
+          Réponse servie par le cache ({metrics.cache.match === "exacte" ? "même question" : "question jugée équivalente"} :
+          « {metrics.cache.question} », {new Date(metrics.cache.created_at * 1000).toLocaleString("fr-FR")}). Aucun calcul relancé.
+        </p>
+      )}
+      {metrics?.code_reuse && (
+        <p className="cache-note">Code d&apos;une question proche réutilisé comme point de départ : « {metrics.code_reuse} ».</p>
+      )}
       {metrics?.guardrails && <Guardrails items={metrics.guardrails} />}
       {metrics && <RunCost metrics={metrics} />}
       <footer>
