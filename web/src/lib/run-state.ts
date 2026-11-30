@@ -86,6 +86,9 @@ export function runReducer(state: RunState, action: Action): RunState {
       return { ...state, iterations: patchLast({ critique: e }) };
     case "guardrail":
       return state; // recapitules dans le rapport final (metrics.guardrails)
+    case "cache":
+    case "code_reuse":
+      return state; // recapitules dans le rapport final (metrics.cache, metrics.code_reuse)
     case "done":
       return { ...state, phase: "done", report: e.report, metrics: e.metrics, warnings: e.errors, current: undefined, finishedAt: Date.now() };
     case "error":

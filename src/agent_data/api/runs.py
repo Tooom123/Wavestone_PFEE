@@ -63,6 +63,14 @@ class Run:
         return decided and self._approved
 
 
+def _last(events: list[dict], kind: str) -> dict | None:
+    """Le dernier evenement d'un type, sans les champs techniques du flux."""
+    found = [e for e in events if e.get("kind") == kind]
+    if not found:
+        return None
+    return {k: v for k, v in found[-1].items() if k not in {"kind", "i", "t"}}
+
+
 class RunManager:
     """Lance les runs et les retrouve par identifiant."""
 
@@ -131,6 +139,8 @@ class RunManager:
                         "wall_seconds": round(time.time() - run.started_at, 1),
                         "guardrails": trace.guardrails,
                         "guardrail_counts": trace.guardrail_counts(),
+                        "cache": _last(run.events, "cache"),
+                        "code_reuse": (_last(run.events, "code_reuse") or {}).get("question"),
                     },
                 }
             )

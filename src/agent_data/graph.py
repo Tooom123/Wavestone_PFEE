@@ -18,7 +18,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agent_data.config import Settings, get_settings
+from agent_data.cache import AnswerCache
+from agent_data.config import ROLES, Settings, get_settings
 from agent_data.critic import review
 from agent_data.critic.critic import redact_data_values
 from agent_data.executor import generate_code
@@ -95,6 +96,14 @@ class Stage1:
         }
         self.client = self.clients["coder"]
         self.sandbox = sandbox or DockerSandbox(self.settings)
+        self.cache: AnswerCache | None = (
+            AnswerCache(
+                self.settings.cache_path,
+                {role: self.settings.model_for(role) for role in ROLES},
+            )
+            if self.settings.cache_path
+            else None
+        )
 
     def _plan(self, question: str, state: AgentState, trace: RunTrace) -> AnalysisPlan:
         return _plan_with_guardrails(self, question, state, trace)
@@ -158,6 +167,13 @@ class Stage1:
 
         previous_error: str | None = None
         best_artifacts: list = []
+        reference = None
+        if self.cache is not None:
+            scope = self.cache.scope(csv_paths)
+            reference = self.cache.similar_code([question, state.plan.restated_question], scope)
+        if reference is not None:
+            trace.add(f"code de reference : question proche « {reference.question} »")
+            trace.emit("code_reuse", question=reference.question)
         while not state.budget_exhausted:
             state.iteration += 1
             trace.add(f"--- iteration {state.iteration}/{state.max_iterations}")
@@ -178,6 +194,7 @@ class Stage1:
                 critique=state.critique,
                 previous_code=state.code,
                 previous_error=previous_error,
+                reference=reference if state.iteration == 1 else None,
             )
             trace.emit("code", code=state.code)
             state.execution = self.sandbox.run(state.code, datasets=datasets)

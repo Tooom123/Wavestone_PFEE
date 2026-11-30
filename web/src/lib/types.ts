@@ -34,6 +34,16 @@ export interface RunMetrics {
   wall_seconds: number;
   approval_wait_seconds: number;
   guardrails?: Guardrail[];
+  cache?: CacheInfo | null;
+  code_reuse?: string | null;
+}
+
+/** Reponse servie par le cache : question d'origine, exacte ou jugee equivalente. */
+export interface CacheInfo {
+  match: "exacte" | "similaire";
+  question: string;
+  similarity: number;
+  created_at: number;
 }
 
 export interface Guardrail {
@@ -120,6 +130,8 @@ export type RunEvent = { i: number; t: number } & (
   | { kind: "execution"; status: "success" | "error" | "timeout"; artifacts: number; seconds: number; error: string | null }
   | { kind: "critique"; satisfactory: boolean; issues: string[]; replan: boolean }
   | ({ kind: "guardrail" } & Guardrail)
+  | ({ kind: "cache" } & CacheInfo)
+  | { kind: "code_reuse"; question: string }
   | { kind: "done"; report: Report; code: string | null; iterations: number; errors: string[]; metrics?: RunMetrics }
   | { kind: "error"; message: string; fatal?: string }
 );

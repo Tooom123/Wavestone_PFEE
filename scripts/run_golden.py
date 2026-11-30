@@ -143,6 +143,7 @@ def main(argv: list[str] | None = None) -> int:
 
     settings = get_settings()
     stage1 = Stage1(settings=settings)
+    stage1.cache = None  # une evaluation mesure l'agent, pas le cache
     started_all = time.monotonic()
     results = []
 
