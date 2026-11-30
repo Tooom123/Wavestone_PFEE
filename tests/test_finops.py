@@ -97,3 +97,27 @@ def test_profil_sans_mesure_refuse(tmp_path: Path) -> None:
     path.write_text("[]")
     with pytest.raises(ValueError):
         finops.load_profile(path)
+
+
+def test_gpu_a_la_demande_paie_le_calcul_et_le_demarrage() -> None:
+    offer = finops.GpuOffer("Test", "l40s", "x", 3.6, "EUR", "", True, "officiel", "")
+    h = Hypotheses(cold_start_seconds=30.0, ops_hours_cloud_gpu=0)
+    profile = Profile(seconds=172.8, prompt_tokens=0, completion_tokens=0, gpu_energy_wh=0,
+                      reference_bandwidth_gbs=432.0)  # fmt: skip
+    scenario = finops.on_demand(profile, h, offer)
+    # L40S : 864 / 432 = x2 -> 86,4 s de calcul + 30 s de demarrage, a 0,001 EUR/s
+    assert scenario.variable_total == pytest.approx(0.1164)
+    assert scenario.capacity_runs is None
+
+
+def test_offres_en_dollars_converties_et_modes() -> None:
+    h = Hypotheses(usd_to_eur=0.5)
+    by_name = {(o.provider, o.gpu): o for o in finops.GPU_OFFERS}
+    runpod = by_name[("RunPod", "l40s")]
+    assert finops.offer_eur_per_hour(runpod, h) == pytest.approx(runpod.price_per_hour / 2)
+    assert set(finops.offer_scenarios(PROFILE, h, runpod)) == {"24-7", "bureau", "demande"}
+    assert set(finops.offer_scenarios(PROFILE, h, by_name[("Scaleway", "l40s")])) == {
+        "24-7",
+        "bureau",
+    }
+    assert all(o.status in {"officiel", "agregateur"} and o.source for o in finops.GPU_OFFERS)
