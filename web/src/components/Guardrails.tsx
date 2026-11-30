@@ -7,6 +7,8 @@ const AGENTS: Record<string, string> = {
   critic: "Critique",
   boucle: "Boucle",
   humain: "Validation humaine",
+  synthesis: "Synthèse",
+  cache: "Cache",
 };
 
 const NAMES: Record<string, string> = {
@@ -18,6 +20,9 @@ const NAMES: Record<string, string> = {
   replanification: "Nouveau plan demandé",
   plafond_iterations: "Plafond d'itérations atteint",
   plan_refuse: "Plan refusé",
+  constat_contredit: "Constat contredit par une table, écarté",
+  chiffre_non_etaye: "Chiffre absent des résultats, réponse réécrite",
+  chiffre_signale: "Chiffre non vérifié, signalé dans la réponse",
 };
 
 /** Les garde-fous déclenchés pendant le run, dans l'ordre : le chemin qui mène au résultat. */

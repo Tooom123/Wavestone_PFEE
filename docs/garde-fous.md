@@ -16,12 +16,21 @@ l'inverse de ses propres chiffres.
 | Critique | `resultat_rejete`, `replanification` | Le résultat est rejeté s'il ne répond pas au plan ; la critique peut demander un nouveau plan. |
 | Boucle | `plafond_iterations` | Au bout de `MAX_ITERATIONS` essais, le meilleur résultat obtenu est rendu. |
 | Humain | `plan_refuse` | Le plan peut être refusé avant toute exécution. |
+| Synthèse | `constat_contredit` | Un constat rédigé par le code qui cite, pour des groupes présents dans une table, des chiffres absents de cette table est écarté avant la synthèse : les tables calculées font foi. |
+| Synthèse | `chiffre_non_etaye`, `chiffre_signale` | La réponse est relue avec les règles de la métrique de fidélité du golden dataset. Un chiffre ou une année absents des résultats entraîne une réécriture ; s'il persiste, il est signalé dans la réponse « à vérifier ». |
 
 S'y ajoutent deux consignes de cohérence, issues des erreurs observées :
 - le planificateur prévoit, pour toute comparaison de groupes, une étape qui calcule l'indicateur
   de chaque groupe (taux, moyenne), pas seulement un test ou un coefficient ;
 - la synthèse cite la valeur de chaque groupe avant de conclure, et sa conclusion va dans le
   sens de ces valeurs.
+
+**Pourquoi un contrôle de fidélité déterministe.** Sur `cmp_contrat`, le code a produit une
+table juste (42,7 % de résiliation pour les contrats mensuels) et, à côté, un constat faux
+(26,54 %, le taux global) : la synthèse a repris le constat. Sur le run d'1 Go, elle a cité
+« 2017 et 2018 » pour des données 2009-2012. Ni la critique ni la consigne de citer chaque groupe
+ne l'ont empêché ; une relecture des chiffres, sans LLM, si (`rendering/fidelity.py`). Les écarts
+et rapports entre chiffres d'une table (« 39,9 points d'écart ») sont acceptés.
 
 **Pourquoi la faisabilité est jugée par le planificateur.** Une règle fixe ne suffit pas :
 « combien de clients à Paris ? » cite des mots qui ne sont pas des colonnes, mais « quel est le

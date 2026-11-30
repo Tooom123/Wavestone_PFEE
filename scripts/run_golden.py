@@ -154,11 +154,14 @@ def main(argv: list[str] | None = None) -> int:
             continue
         started = time.monotonic()
         answer, artifacts, error, iterations = "", [], "", 0
+        trace = RunTrace()
         try:
-            state = stage1.run(case.question, [csv], approve_plan=lambda _: True, trace=RunTrace())
+            state = stage1.run(case.question, [csv], approve_plan=lambda _: True, trace=trace)
             artifacts, iterations = state.artifacts, state.iteration
             if state.plan is not None:
-                answer = synthesize(state.plan, artifacts, client=stage1.clients["synthesis"])
+                answer = synthesize(
+                    state.plan, artifacts, client=stage1.clients["synthesis"], trace=trace
+                )
         except Exception as exc:  # noqa: BLE001 - une question en echec ne doit pas tout arreter
             error = f"{type(exc).__name__}: {exc}"
 
@@ -190,6 +193,7 @@ def main(argv: list[str] | None = None) -> int:
                 "seconds": round(seconds, 1),
                 "iterations": iterations,
                 "artifacts": len(artifacts),
+                "guardrails": trace.guardrails,
                 # Ce que la synthese a vu : sert de contexte a scripts/ragas_golden.py.
                 "context": describe_artifacts(artifacts, max_rows=50),
                 # Les resultats hors donnees brutes : de quoi re-noter sans relancer l'agent.
