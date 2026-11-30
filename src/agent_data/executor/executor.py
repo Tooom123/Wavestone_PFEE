@@ -10,11 +10,16 @@ d'artefacts : c'est la frontiere entre l'etage 1 et l'etage 2.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from agent_data.llm import LLMClient, get_client
 from agent_data.llm.parsing import extract_python
 from agent_data.profiling.profiler import LARGE_FILE_MB
 from agent_data.sandbox import MountedDataset
 from agent_data.schemas import AnalysisPlan, Critique, DatasetProfile
+
+if TYPE_CHECKING:
+    from agent_data.cache import CacheEntry
 
 SYSTEM_PROMPT = """Tu ecris du code Python d'analyse de donnees, execute dans un \
 conteneur isole, sans acces reseau.
@@ -104,6 +109,7 @@ def build_prompt(
     critique: Critique | None = None,
     previous_code: str | None = None,
     previous_error: str | None = None,
+    reference: CacheEntry | None = None,
 ) -> str:
     """Construit le prompt de generation de code.
 
@@ -157,6 +163,13 @@ def build_prompt(
             "Produis une version corrigee et complete."
         )
     else:
+        if reference is not None:
+            sections.append(
+                "Code deja valide sur ces memes fichiers pour une question proche "
+                f"(« {reference.question} ») :\n```python\n{reference.code}\n```\n"
+                "Reutilise ce qui s'applique (lecture, nettoyage, calculs communs) et adapte "
+                "le reste au plan ci-dessus : la question n'est pas forcement la meme."
+            )
         sections.append("Produis le script complet qui implemente ce plan.")
 
     return "\n\n".join(s for s in sections if s)
@@ -171,6 +184,7 @@ def generate_code(
     critique: Critique | None = None,
     previous_code: str | None = None,
     previous_error: str | None = None,
+    reference: CacheEntry | None = None,
 ) -> str:
     """Demande au LLM le code Python implementant le plan."""
     client = client or get_client()
@@ -181,5 +195,6 @@ def generate_code(
         critique=critique,
         previous_code=previous_code,
         previous_error=previous_error,
+        reference=reference,
     )
     return extract_python(client.complete(prompt, system=SYSTEM_PROMPT))

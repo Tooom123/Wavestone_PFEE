@@ -60,6 +60,11 @@ class Settings(BaseSettings):
         description="Journal des garde-fous (une ligne par run) ; vide pour ne rien ecrire",
     )
 
+    cache_path: str = Field(
+        default="",
+        description="Cache des reponses et du code valide (SQLite) ; vide pour le desactiver",
+    )
+
     # --- Sandbox -----------------------------------------------------------
     sandbox_image: str = Field(default="agent-data-sandbox:latest")
     sandbox_timeout_seconds: int = Field(default=60, gt=0)

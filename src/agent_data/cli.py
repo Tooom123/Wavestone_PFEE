@@ -148,6 +148,24 @@ def _cmd_guardrails(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_cache(args: argparse.Namespace) -> int:
+    """Etat ou purge du cache des reponses."""
+    from agent_data.cache import AnswerCache
+
+    settings = get_settings()
+    if not settings.cache_path:
+        print("Cache desactive (CACHE_PATH vide).")
+        return 0
+    cache = AnswerCache(settings.cache_path, {})
+    if args.action == "vider":
+        print(f"{cache.clear()} reponse(s) supprimee(s) de {settings.cache_path}")
+    else:
+        stats = cache.stats()
+        print(f"Cache : {settings.cache_path}")
+        print(f"  {stats['entrees']} reponse(s) en cache, {stats['reponses_servies']} servie(s)")
+    return 0
+
+
 def _cmd_models(args: argparse.Namespace) -> int:
     """Verifie ou fige les versions exactes des modeles servis a chaque agent."""
     import json
@@ -243,6 +261,10 @@ def build_parser() -> argparse.ArgumentParser:
     guardrails = sub.add_parser("garde-fous", help="Resume le journal des garde-fous")
     guardrails.add_argument("--log", help="Chemin du journal (defaut : GUARDRAIL_LOG)")
     guardrails.set_defaults(func=_cmd_guardrails)
+
+    cache = sub.add_parser("cache", help="Etat ou purge du cache des reponses")
+    cache.add_argument("action", choices=["etat", "vider"], nargs="?", default="etat")
+    cache.set_defaults(func=_cmd_cache)
 
     return parser
 
