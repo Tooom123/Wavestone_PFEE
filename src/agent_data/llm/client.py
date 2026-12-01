@@ -8,12 +8,40 @@ fournisseur distant : changer `LLM_PROVIDER` suffit, sans toucher au code appela
 from __future__ import annotations
 
 import json
+import logging
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Protocol
 
 from agent_data.config import Role, Settings, get_settings
+
+logger = logging.getLogger(__name__)
+
+#: Contexte par defaut d'Ollama (0.21) quand la requete n'en fixe pas : au-dela, le serveur
+#: coupe le debut du prompt **sans erreur**. Mesure le 01/12/2026 : une synthese TGV de
+#: 31 000 caracteres arrivait au modele reduite a 4 096 tokens, question comprise.
+OLLAMA_DEFAULT_CONTEXT = 4096
+#: Caracteres par token, estimation prudente : 1,9 mesure sur des tables de chiffres
+#: (gemma4:e4b), ~3,5 sur de la prose.
+_CHARS_PER_TOKEN = 2.0
+#: Place reservee a la reponse dans le contexte.
+_ANSWER_TOKENS = 1024
+
+
+def context_for(prompt_chars: int, maximum: int) -> int | None:
+    """Contexte a demander pour un prompt de `prompt_chars` caracteres, ou None (defaut).
+
+    Un prompt qui tient dans le contexte par defaut ne change rien : meme requete, meme
+    modele charge. Au-dela, la plus petite puissance de deux qui le contient, plafonnee.
+    """
+    needed = prompt_chars / _CHARS_PER_TOKEN + _ANSWER_TOKENS
+    if needed <= OLLAMA_DEFAULT_CONTEXT:
+        return None
+    size = OLLAMA_DEFAULT_CONTEXT
+    while size < needed and size < maximum:
+        size *= 2
+    return min(size, maximum)
 
 
 class LLMError(RuntimeError):
@@ -67,6 +95,8 @@ class OllamaClient:
         self.settings = settings or get_settings()
         self.model = model or self.settings.llm_model
         self.usage = Usage()
+        self.truncated = 0
+        """Nombre d'appels dont le prompt a quand meme ete coupe par le serveur."""
 
     def is_available(self) -> bool:
         """Vrai si le serveur Ollama repond."""
@@ -118,6 +148,9 @@ class OllamaClient:
         }
         if system:
             body["system"] = system
+        context = context_for(len(prompt) + len(system), self.settings.llm_max_context)
+        if context:
+            body["options"]["num_ctx"] = context
 
         request = urllib.request.Request(  # noqa: S310  # nosec B310 - schema http(s) valide par Settings
             f"{self.settings.llm_base_url}/api/generate",
@@ -140,6 +173,13 @@ class OllamaClient:
         except json.JSONDecodeError as exc:
             raise LLMError("Reponse Ollama illisible (JSON invalide).") from exc
 
+        limit = context or OLLAMA_DEFAULT_CONTEXT
+        if int(payload.get("prompt_eval_count", 0)) >= limit:
+            self.truncated += 1
+            logger.warning(
+                "Prompt coupe par Ollama (%s tokens, contexte %s, modele %s)",
+                payload.get("prompt_eval_count"), limit, self.model,
+            )  # fmt: skip
         # Ollama renvoie les compteurs de tokens et les durees (en nanosecondes).
         self.usage.add(
             Usage(

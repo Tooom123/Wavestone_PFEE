@@ -12,6 +12,7 @@ import re
 
 from agent_data.llm import LLMClient, get_client
 from agent_data.llm.parsing import extract_json
+from agent_data.polarity import words
 from agent_data.schemas import AnalysisPlan, DatasetProfile
 
 SYSTEM_PROMPT = """Tu es analyste de donnees senior. Tu traduis une question metier, \
@@ -94,15 +95,56 @@ def render_profile(profile: DatasetProfile) -> str:
     return "\n".join(lines)
 
 
+_GENERAL = {"tous", "toutes", "total", "totale", "ensemble", "all"}
+
+_SIBLINGS_NOTE = """
+
+Attention, colonnes proches : {pairs}. La premiere de chaque paire porte sur toutes les \
+observations, la seconde sur un sous-ensemble. Sauf si la question restreint explicitement a \
+ce sous-ensemble, utilise la premiere, et dis-le dans les hypotheses."""
+
+
+def sibling_columns(profiles: list[DatasetProfile]) -> list[tuple[str, str]]:
+    """Paires (mesure generale, mesure restreinte) d'une meme grandeur.
+
+    Le jeu SNCF a « Retard moyen de tous les trains a l'arrivee » et « Retard moyen des trains
+    en retard a l'arrivee » : meme debut, meme fin, l'une sur tous les trains. Le planificateur
+    prenait la restreinte pour « le retard moyen » (cmp_tgv_service, rel_tgv_duree).
+    """
+    pairs: list[tuple[str, str]] = []
+    for profile in profiles:
+        groups: dict[tuple[str, ...], list[str]] = {}
+        for col in profile.columns:
+            if col.kind != "numeric":
+                continue
+            tokens = words(col.name).split()
+            if len(tokens) >= 5:
+                groups.setdefault((*tokens[:2], *tokens[-2:]), []).append(col.name)
+        for names in groups.values():
+            general = [n for n in names if set(words(n).split()) & _GENERAL]
+            if len(general) == 1 and len(names) > 1:
+                pairs += [(general[0], other) for other in names if other != general[0]]
+    return pairs
+
+
 def build_prompt(question: str, profiles: list[DatasetProfile], *, max_steps: int = 5) -> str:
-    """Construit le prompt du planificateur."""
+    """Construit le prompt du planificateur.
+
+    La note sur les colonnes proches n'est ajoutee qu'aux jeux qui en ont : une consigne
+    ajoutee a tous les prompts deplacait des plans sans rapport (docs/eval/README.md).
+    """
     names = ", ".join(f'"{p.name}"' for p in profiles)
-    return _TEMPLATE.format(
+    prompt = _TEMPLATE.format(
         question=question,
         profiles="\n\n".join(render_profile(p) for p in profiles),
         dataset_names=names,
         max_steps=max_steps,
     )
+    pairs = sibling_columns(profiles)
+    if pairs:
+        listed = " ; ".join(f"« {a} » / « {b} »" for a, b in pairs)
+        prompt += _SIBLINGS_NOTE.format(pairs=listed)
+    return prompt
 
 
 def plan_analysis(

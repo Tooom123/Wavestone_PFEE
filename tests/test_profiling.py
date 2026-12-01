@@ -6,6 +6,8 @@ verifie le parti pris central du projet (le LLM ne voit jamais les donnees).
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -146,3 +148,26 @@ def test_texte_tres_repete_traite_comme_categorie() -> None:
     assert profile.kind is ColumnKind.CATEGORICAL and profile.top_values
     noms = pd.Series([f"Client {i}" for i in range(6000)], name="client")
     assert profile_column(noms).kind is ColumnKind.TEXT  # identifiants : jamais montres
+
+
+def test_colonnes_proches_signalees_au_planificateur(tmp_path: Path) -> None:
+    from agent_data.planner.planner import build_prompt, sibling_columns
+
+    csv = tmp_path / "tgv.csv"
+    rows = ["Retard moyen de tous les trains à l'arrivée;Retard moyen des trains en retard à "
+            "l'arrivée;Nombre de circulations prévues"]  # fmt: skip
+    rows += [f"{i % 7}.5;{i % 11 + 20}.1;{100 + i}" for i in range(60)]
+    csv.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    profile = profile_csv(csv)
+    pairs = sibling_columns([profile])
+    assert pairs == [("Retard moyen de tous les trains à l'arrivée",
+                      "Retard moyen des trains en retard à l'arrivée")]  # fmt: skip
+    assert "colonnes proches" in build_prompt("Quel est le retard moyen ?", [profile])
+
+
+def test_pas_de_note_sans_colonnes_proches(tmp_path: Path) -> None:
+    from agent_data.planner.planner import build_prompt
+
+    csv = tmp_path / "ventes.csv"
+    csv.write_text("Sales,Profit\n" + "\n".join(f"{i},{i % 5}" for i in range(30)) + "\n")
+    assert "colonnes proches" not in build_prompt("Quel est le CA ?", [profile_csv(csv)])

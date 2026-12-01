@@ -254,7 +254,9 @@ def generate_code(
         previous_error=previous_error,
         reference=reference,
     )
-    return ensure_imports(extract_python(client.complete(prompt, system=SYSTEM_PROMPT)))
+    return widen_rates(
+        ensure_imports(extract_python(client.complete(prompt, system=SYSTEM_PROMPT)))
+    )
 
 
 #: Alias d'usage : `pd.` sans `import pandas as pd` est l'oubli le plus frequent du generateur
@@ -274,3 +276,18 @@ def ensure_imports(code: str) -> str:
         if re.search(rf"\b{alias}\.", code) and not re.search(rf"\bas {alias}\b", code)
     ]
     return "\n".join([*missing, code]) if missing else code
+
+
+_RATE_FORMAT = re.compile(
+    r"\{([^{}:!]*(?:rate|taux|ratio|pct|percent|proportion|share)[^{}:!]*):\.[0-2]f\}", re.I
+)
+
+
+def widen_rates(code: str) -> str:
+    """Affiche un taux avec 4 decimales au lieu de 0 a 2.
+
+    `f"{telephone_subscription_rate:.2f}"` ecrit 0.05 pour 5,23 % : la synthese ne voit que ce
+    texte et ne peut pas etre plus precise (cmp_bank_contact). Seuls les noms de variables de
+    taux sont concernes ; le calcul n'est pas touche.
+    """
+    return _RATE_FORMAT.sub(r"{\1:.4f}", code)

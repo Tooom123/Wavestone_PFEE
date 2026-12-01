@@ -2,6 +2,12 @@
 
     uv run python scripts/bench_scale.py                    # 0,25 et 1 Go (disque : ~1,3 Go)
     uv run python scripts/bench_scale.py --sizes 0.1 0.5 2 --keep
+    uv run python scripts/bench_scale.py --sizes 2.5 5 10       # disque : ~11 Go
+
+Une mesure dont la memoire estimee depasse la RAM disponible du poste (pandas sur 10 Go :
+~29 Go) n'est pas lancee : elle est notee « non lancee » avec son estimation, au lieu de
+faire tomber la machine. Les mesures d'une taille deja presente dans le JSON sont remplacees,
+les autres sont gardees.
 
 Les fichiers sont fabriques en repetant `data/superstore` (identifiants decales). Chaque
 mesure tourne dans un processus a part, pour lire sa memoire maximale (RSS) sans qu'une
@@ -61,6 +67,18 @@ q = (f"SELECT year(\\"Order Date\\") AS an, sum(Sales) FROM read_csv('{PATH}') "
 RESULT = float(con.sql(q).fetchall()[-1][1])
 """,
 }
+
+# Memoire mesuree par Go de CSV (docs/scalabilite.md, mesures a 0,25 et 1 Go).
+MB_PER_GB = {"profil_pandas": 2953, "agregat_pandas_complet": 2927, "agregat_pandas_usecols": 687}
+
+
+def available_mb() -> float:
+    """Memoire disponible du poste (Linux), en Mo."""
+    for line in Path("/proc/meminfo").read_text().splitlines():
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) / 1024
+    return float("inf")
+
 
 PARQUET_TASK = TASKS["agregat_duckdb_2_coeurs"].replace("read_csv(", "read_parquet(")
 
@@ -140,6 +158,15 @@ def main(argv: list[str] | None = None) -> int:
         real_gb = path.stat().st_size / 1e9
         print(f"\n== {real_gb:.2f} Go, {rows:,} lignes".replace(",", " "), flush=True)
         for task in TASKS:
+            estimate = MB_PER_GB.get(task, 0) * real_gb
+            if estimate > 0.8 * available_mb():
+                m = {"task": task, "skipped": True, "estimated_mb": round(estimate),
+                     "ok": False, "fits_sandbox": False, "size_gb": round(real_gb, 2),
+                     "rows": rows}  # fmt: skip
+                print(f"   {task:<26} non lancee : ~{estimate / 1024:.0f} Go estimes, "
+                      f"plus que la RAM disponible", flush=True)  # fmt: skip
+                results.append(m)
+                continue
             m = measure(task, path) | {"size_gb": round(real_gb, 2), "rows": rows}
             flag = "" if m["ok"] else f" ECHEC {m['error'][-80:]}"
             sandbox = "tient" if m["fits_sandbox"] else "DEPASSE"
@@ -166,7 +193,11 @@ def main(argv: list[str] | None = None) -> int:
         if not args.keep:
             path.unlink()
 
-    OUT.write_text(json.dumps({"cpu": os.cpu_count(), "results": results}, indent=2) + "\n")
+    sizes = {r["size_gb"] for r in results if "csv_size_gb" not in r}
+    previous = json.loads(OUT.read_text())["results"] if OUT.exists() else []
+    kept = [r for r in previous if r.get("csv_size_gb", r["size_gb"]) not in sizes]
+    merged = sorted(kept + results, key=lambda r: r.get("csv_size_gb", r["size_gb"]))
+    OUT.write_text(json.dumps({"cpu": os.cpu_count(), "results": merged}, indent=2) + "\n")
     print(f"\nMesures ecrites dans {OUT}")
     return 0
 
