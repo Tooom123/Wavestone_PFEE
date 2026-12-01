@@ -125,6 +125,11 @@ def build_prompt(
             else ""
         )
         + ")"
+        + (
+            f" — separateur '{sep}' : pd.read_csv('{d.container_path}', sep='{sep}')"
+            if d.name in sizes and (sep := sizes[d.name].separator) != ","
+            else ""
+        )
         for d in datasets
     )
     large = [d for d in datasets if d.name in sizes and sizes[d.name].size_mb >= LARGE_FILE_MB]

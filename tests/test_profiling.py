@@ -99,3 +99,35 @@ def test_profile_csv_absent() -> None:
 def test_desactivation_des_top_values(df: pd.DataFrame) -> None:
     profile = profile_dataframe(df, name="t", include_top_values=False)
     assert all(c.top_values == [] for c in profile.columns)
+
+
+def test_separateur_point_virgule_detecte(tmp_path) -> None:
+    """Export francais (open data, Excel) : sans detection, une seule colonne."""
+    from agent_data.executor.executor import build_prompt
+    from agent_data.profiling import profile_csv
+    from agent_data.sandbox import MountedDataset
+    from agent_data.schemas import AnalysisPlan
+
+    path = tmp_path / "gares.csv"
+    path.write_text("Gare de départ;Retard moyen\nPARIS LYON;6.5\nLYON PART DIEU;4.0\n")
+    profile = profile_csv(path)
+    assert profile.separator == ";" and [c.name for c in profile.columns] == [
+        "Gare de départ", "Retard moyen",
+    ]  # fmt: skip
+    plan = AnalysisPlan.model_validate(
+        {
+            "question": "q",
+            "restated_question": "q",
+            "steps": [{"id": "s1", "goal": "g", "method": "m"}],
+        }
+    )
+    prompt = build_prompt(plan, [profile], [MountedDataset(profile.name, path)])
+    assert "sep=';'" in prompt
+
+
+def test_separateur_virgule_par_defaut(tmp_path) -> None:
+    from agent_data.profiling.profiler import detect_separator
+
+    path = tmp_path / "a.csv"
+    path.write_text('client,montant\n"Dupont, Jean",12.5\n')
+    assert detect_separator(path) == ","

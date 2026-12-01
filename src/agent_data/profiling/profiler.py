@@ -122,6 +122,28 @@ def profile_dataframe(
     )
 
 
+_SEPARATORS = ",;\t|"
+
+
+def detect_separator(path: Path) -> str:
+    """Le separateur de colonnes du CSV, deduit de son debut (virgule par defaut).
+
+    Un export francais (Excel, open data) separe souvent par `;` : lu avec la virgule par
+    defaut de pandas, il donnerait une seule colonne et un profil inutilisable.
+    """
+    import csv
+
+    with path.open(encoding="utf-8", errors="ignore", newline="") as f:
+        head = f.read(64_000)
+    try:
+        return csv.Sniffer().sniff(head, delimiters=_SEPARATORS).delimiter
+    except csv.Error:
+        first = head.splitlines()[0] if head else ""
+        counts = {sep: first.count(sep) for sep in _SEPARATORS}
+        best = max(counts, key=lambda sep: counts[sep])
+        return best if counts[best] else ","
+
+
 def profile_csv(
     path: str | Path,
     *,
@@ -144,12 +166,14 @@ def profile_csv(
     if not csv_path.exists():
         raise FileNotFoundError(f"CSV introuvable : {csv_path}")
     size_mb = csv_path.stat().st_size / 1e6
+    separator = read_csv_kwargs.get("sep") or detect_separator(csv_path)
     if engine == "duckdb" or (engine == "auto" and size_mb >= LARGE_FILE_MB):
-        return profile_large_csv(
+        profile = profile_large_csv(
             csv_path, name=name, include_top_values=include_top_values, size_mb=size_mb
         )
+        return profile.model_copy(update={"separator": separator})
 
-    df = pd.read_csv(csv_path, **read_csv_kwargs)
+    df = pd.read_csv(csv_path, **{"sep": separator, **read_csv_kwargs})
     if parse_dates:
         df = _coerce_dates(df)
 
@@ -159,7 +183,7 @@ def profile_csv(
         source_path=str(csv_path),
         include_top_values=include_top_values,
     )
-    return profile.model_copy(update={"size_mb": round(size_mb, 1)})
+    return profile.model_copy(update={"size_mb": round(size_mb, 1), "separator": separator})
 
 
 def profile_large_csv(
