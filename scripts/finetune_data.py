@@ -38,6 +38,8 @@ from agent_data.schemas import AnalysisPlan  # noqa: E402
 
 OUT = ROOT / ".agent_data/finetune/coder.jsonl"
 COLLECTE = ROOT / ".agent_data/finetune/collecte.jsonl"
+#: `personality` reste reserve a l'evaluation du modele entraine (docs/fine-tuning.md).
+TRAIN_DATASETS = ("telco_churn", "superstore")
 
 
 def _csv(dataset: str) -> Path | None:
@@ -62,7 +64,8 @@ def from_golden(path: Path) -> list[tuple[str, AnalysisPlan, Path, str]]:
     golden = {c["id"]: c for c in json.loads((ROOT / "docs/eval/golden.json").read_text())}
     out = []
     for r in json.loads(path.read_text())["results"]:
-        csv = _csv(golden[r["id"]]["dataset"]) if r["id"] in golden else None
+        dataset = golden[r["id"]]["dataset"] if r["id"] in golden else ""
+        csv = _csv(dataset) if dataset in TRAIN_DATASETS else None
         if r["score"]["passed"] and r.get("plan") and r.get("code") and csv:
             plan = AnalysisPlan.model_validate(r["plan"])
             if plan.answerable:
@@ -76,7 +79,7 @@ def from_collecte(path: Path) -> list[tuple[str, AnalysisPlan, Path, str]]:
     out = []
     for line in path.read_text().splitlines():
         r = json.loads(line)
-        csv = _csv(r["dataset"])
+        csv = _csv(r["dataset"]) if r["dataset"] in TRAIN_DATASETS else None
         if r["passed"] and r.get("plan") and r.get("code") and csv:
             out.append((r["question"], AnalysisPlan.model_validate(r["plan"]), csv, r["code"]))
     return out
@@ -96,7 +99,8 @@ def from_cache(path: Path) -> list[tuple[str, AnalysisPlan, Path, str]]:
                 (
                     p
                     for p in datasets.values()
-                    if columns
+                    if p.parent.name in TRAIN_DATASETS
+                    and columns
                     and columns <= set(p.read_text(errors="ignore").split("\n", 1)[0].split(","))
                 ),
                 None,

@@ -65,9 +65,15 @@ de base, il faut rejouer l'entraînement et l'évaluation. C'est la raison d'aut
 chaîne (données → entraînement → golden → verrou) avant de l'utiliser, et de ne l'adopter que
 si le gain mesuré sur le golden le justifie.
 
-## État au 30/11/2026
+## État au 01/12/2026
 
-- Fait : export des exemples (`scripts/finetune_data.py`), plan et code enregistrés par
-  `run_golden.py`, adoption conditionnelle (`upgrade_model.py`), juge d'évaluation comparé
-  (`docs/eval/juges.md`).
-- À faire : paraphrases et collecte (Docker et GPU), premier entraînement QLoRA, mesure du gain.
+- Fait : collecte (`scripts/finetune_collect.py`), export des exemples
+  (`scripts/finetune_data.py`), plan et code enregistrés par `run_golden.py`, adoption
+  conditionnelle (`upgrade_model.py`), juge d'évaluation comparé (`docs/eval/juges.md`).
+- Essai de collecte : 3 questions, 3 reformulations chacune, 9 réponses justes sur 9, environ
+  55 s par reformulation. Avec les 15 questions réussies du golden sur les deux jeux
+  d'entraînement : **24 exemples**. Une reformulation peut glisser de sens (« performance en
+  matière de rétention » pour « taux de résiliation ») : la vérification par les faits attendus
+  la garde si le calcul reste le même, à relire avant l'entraînement.
+- À faire : la collecte complète (environ 200 reformulations, une nuit de GPU), le premier
+  entraînement QLoRA, la mesure du gain.
