@@ -10,12 +10,26 @@ question, avec une boucle de critique et de correction.
 
 Projet de fin d'etudes EPITA, en partenariat avec Wavestone.
 
+## Par ou commencer
+
+| Pour | Lire ou lancer |
+|---|---|
+| Installer le projet sur un poste | `./scripts/setup.sh` puis `uv run agent-data check` ([Demarrage](#demarrage)) |
+| Voir l'agent repondre | `uv run agent-data serve` et `cd web && npm run dev`, ou `uv run agent-data ask "..." -d data/superstore/superstore.csv` |
+| Comprendre l'architecture | [Architecture](#architecture) ci-dessous, [`docs/architecture.md`](docs/architecture.md), [`docs/adr/`](docs/adr/) |
+| Savoir ce que vaut l'agent | [`docs/eval/README.md`](docs/eval/README.md) : golden dataset, stabilite, robustesse aux reformulations, limites |
+| Savoir ce qu'il refuse et bloque | [`docs/garde-fous.md`](docs/garde-fous.md) |
+| Chiffrer un deploiement | [`docs/finops/`](docs/finops/), [`docs/scalabilite.md`](docs/scalabilite.md) (mesure jusqu'a 10 Go) |
+| Le brancher sur une plateforme de donnees | [`docs/plateformes.md`](docs/plateformes.md) |
+| Changer de modele sans regression | [`docs/modeles.md`](docs/modeles.md) (`agent-data modeles`), [`docs/fine-tuning.md`](docs/fine-tuning.md) |
+| Contribuer | [`docs/git-workflow.md`](docs/git-workflow.md), [`docs/ci-cd.md`](docs/ci-cd.md) |
+
 ## Architecture
 
 ```
 Question metier ─┐
                  ├─► Profilage ─► ETAGE 1 ─► Artefacts JSON ─► ETAGE 2 ─► Restitution
-CSV ─────────────┘   (metadonnees)  (boucle)    (contrat)                 (Streamlit / Word-PDF)
+CSV ─────────────┘   (metadonnees)  (boucle)    (contrat)                 (front web / Streamlit)
 ```
 
 - **Etage 1** — boucle agentique LangGraph : planificateur -> executeur (generation de code)
@@ -62,21 +76,21 @@ boucle infinie est tuee et qu'une ecriture hors zone de sortie echoue.
 uv · LangGraph · Ollama (LLM local) · pandas + Pandera · Docker (sandbox) · DuckDB ·
 SciPy · scikit-learn · Plotly · Streamlit · Langfuse · ruff + pytest
 
-### Le modele tourne en local
+### Les modeles tournent en local
 
-Le projet fonctionne par defaut avec **qwen2.5-coder:14b** servi par Ollama. Rien ne sort
-du poste : ni les donnees, ni meme leur profil.
+Deux modeles servis par Ollama se partagent les roles (detail : [Un modele par tache](#un-modele-par-tache)).
+Rien ne sort du poste : ni les donnees, ni meme leur profil.
 
-| Critere | Choix retenu |
-|---|---|
-| Modele | `qwen2.5-coder:14b` (~9 Go, quantisation Q4_K_M) |
-| Empreinte GPU | ~9,7 Go de VRAM — tient entierement sur une carte 12 Go |
-| Pourquoi celui-la | Meilleur rapport qualite/VRAM en generation de code a cette taille |
-| Alternative poste modeste | `qwen2.5-coder:7b` (~4,7 Go) : `LLM_MODEL=qwen2.5-coder:7b` |
+| Role | Modele | Taille |
+|---|---|---|
+| Plan, reponse en francais | `gemma4:e4b` | ~9,6 Go |
+| Code, critique | `qwen2.5-coder:14b` (Q4_K_M) | ~9 Go |
 
-`qwen3-coder:30b` a ete ecarte : 18,6 Go, il deborde une carte 12 Go et bascule sur le CPU.
-Basculer vers une API distante ne demande que de changer `LLM_PROVIDER` dans `.env` — la
-decision reste ouverte cote Wavestone.
+Une carte de 12 Go porte un modele a la fois : Ollama les echange en cours de run (quelques
+secondes). Versions exactes figees dans [`models.lock.json`](models.lock.json), verifiees par
+`uv run agent-data modeles verifier`. `qwen3-coder:30b` a ete ecarte : 18,6 Go, il deborde une
+carte 12 Go et bascule sur le CPU. Basculer vers une API distante ne demande que de changer
+`LLM_PROVIDER` dans `.env` — la decision reste ouverte cote Wavestone.
 
 ## Demarrage
 
@@ -88,7 +102,7 @@ git clone <repo> && cd Wavestone_PFEE
 ./scripts/setup.sh
 ```
 
-Options utiles : `--skip-model` (ne telecharge pas les ~9 Go du modele), `--skip-data`,
+Options utiles : `--skip-model` (ne telecharge pas les ~19 Go des modeles), `--skip-data`,
 `--skip-docker`. Le script est idempotent : on peut le relancer sans risque.
 
 Verifier que tout est en place :
@@ -107,7 +121,11 @@ uv run agent-data ask "Quelles categories tirent la marge vers le bas ?" \
 # Voir le profil d'un CSV : exactement ce que recoit le LLM
 uv run agent-data profile data/telco_churn/telco_churn.csv
 
-# Interface graphique
+# Interface web (API + front Next.js)
+uv run agent-data serve                    # API sur :8000
+cd web && npm install && npm run dev       # front sur :3000
+
+# Interface de developpement (Streamlit)
 uv run streamlit run src/agent_data/ui/app.py
 ```
 
