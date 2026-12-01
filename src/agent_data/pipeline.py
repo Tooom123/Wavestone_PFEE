@@ -63,11 +63,15 @@ def analyze(
     return Report.build(state.plan, state.artifacts, synthesis), state
 
 
+#: Garde-fous qui laissent dans la reponse une mention « a verifier » : pas de mise en cache.
+_FLAGS = {"chiffre_signale", "conclusion_signalee"}
+
+
 def _cacheable(state: AgentState, trace: RunTrace | None) -> bool:
     """Seule une analyse reussie et fidele est reutilisable : resultat accepte par la critique,
-    aucun chiffre signale a verifier dans la synthese."""
+    aucun chiffre ni sens de conclusion signale a verifier dans la synthese."""
     accepted = state.critique is not None and state.critique.is_satisfactory
-    flagged = trace is not None and any(g["name"] == "chiffre_signale" for g in trace.guardrails)
+    flagged = trace is not None and any(g["name"] in _FLAGS for g in trace.guardrails)
     return (
         bool(state.plan and state.plan.answerable and state.artifacts and accepted) and not flagged
     )
