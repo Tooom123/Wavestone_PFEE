@@ -84,9 +84,12 @@ def render_profile(profile: DatasetProfile) -> str:
             parts.append(f"nulls={col.null_ratio:.1%}")
         parts.append(f"distinctes={col.unique_count}")
         if col.stats and col.stats.min is not None:
-            parts.append(
-                f"min={col.stats.min:.4g} med={col.stats.median:.4g} max={col.stats.max:.4g}"
+            middle = (
+                f"med={col.stats.median:.4g}"
+                if col.stats.median is not None
+                else f"moy={col.stats.mean:.4g}"  # gros fichier : pas de quantile (profiler.py)
             )
+            parts.append(f"min={col.stats.min:.4g} {middle} max={col.stats.max:.4g}")
         if col.top_values:
             parts.append(f"valeurs={col.top_values[:5]}")
         if col.date_range:

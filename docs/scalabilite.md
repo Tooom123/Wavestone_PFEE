@@ -102,4 +102,19 @@ Le choix dépend des plateformes et abonnements existants chez Wavestone (point 
   corrigée par la boucle), 49 s au total. Chiffres justes (2012 : 2 042 260 160, identique au
   benchmark). Mais la synthèse a ajouté une phrase sur « 2017 et 2018 », années absentes des
   données : un défaut de l'étage 2, sans lien avec le volume, à surveiller.
-- Extrapolation à 10 Go : linéaire, non mesurée.
+- **Run complet de l'agent sur un CSV de 10 Go (01/12/2026)**, question « Quel est le chiffre
+  d'affaires de chaque année ? » sur 45,7 M lignes : réussi au premier essai, **119 s** au total
+  (dont ~35 s de profilage), 1,9 Go de mémoire pour le processus de l'agent. Le code agrège avec
+  DuckDB dans le sandbox de 2 Go (13,7 s d'exécution). Les quatre chiffres d'affaires sont
+  identiques à la référence DuckDB (2009 : 22 889 300 359). Les premiers essais ont révélé trois
+  défauts, sans lien avec le volume, corrigés depuis :
+  - le code avait rédigé un constat sur « 2016, 2017 et 2018 » aux chiffres inventés, repris par
+    la synthèse (le run d'1 Go avait déjà cité « 2017 et 2018 ») : un constat qui ne cite que
+    des années absentes des tables est désormais écarté (`rendering/fidelity.py`) ;
+  - `import duckdb` oublié : ajouté automatiquement, comme `pandas` et `numpy` ;
+  - le profil d'un gros fichier changeait d'un profilage à l'autre (quantiles approchés calculés
+    en parallèle), donc le prompt et le code aussi : un run a épuisé ses 5 essais sur une
+    requête SQL qu'un autre écrivait juste du premier coup. Les quantiles sont retirés du profil
+    des gros fichiers ; trois profils successifs sont maintenant identiques.
+- Le cache a resservi la réponse défectueuse après la correction : `CACHE_VERSION` est
+  incrémenté quand une correction change les réponses (`docs/cache.md`).
