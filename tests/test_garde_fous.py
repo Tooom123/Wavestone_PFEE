@@ -223,6 +223,9 @@ def test_imports_oublies_ajoutes() -> None:
     already = "import pandas as pd\ndf = pd.DataFrame()"
     assert ensure_imports(already) == already
     assert ensure_imports("print(1)") == "print(1)"
+    # Run de 10 Go : `duckdb.sql(...)` sans import, un essai perdu.
+    assert ensure_imports("t = duckdb.sql('SELECT 1')").startswith("import duckdb\n")
+    assert ensure_imports("import duckdb\nt = duckdb.sql('SELECT 1')").count("import duckdb") == 1
 
 
 def test_indices_des_en_tetes_francais() -> None:

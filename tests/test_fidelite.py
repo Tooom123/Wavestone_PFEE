@@ -180,3 +180,29 @@ def test_reponse_sans_chiffre_reecrite() -> None:
     answer = synthesize(plan, _seniors_artifacts(), client=writer, trace=trace)
     assert "41,68" in answer
     assert [g["name"] for g in trace.guardrails] == ["reponse_sans_chiffre"]
+
+
+def test_le_constat_aux_annees_absentes_est_ecarte() -> None:
+    """Run de 10 Go : donnees 2009-2012, constat sur 2016-2018 aux chiffres inventes."""
+    years = Artifact(
+        id="t",
+        step_id="s1",
+        title="CA par annee",
+        payload=Table(columns=["Year", "Sales"],
+                      rows=[[2009, 22889300359.07], [2012, 20229163481.56]]),
+    )  # fmt: skip
+    invented = Artifact(
+        id="f",
+        step_id="s2",
+        title="Constat",
+        payload=Finding(statement="Les ventes de 2018 depassent celles de 2017",
+                        evidence="2018 : 4 000 000 contre 3 000 000 en 2017"),
+    )  # fmt: skip
+    fair = Artifact(
+        id="g",
+        step_id="s2",
+        title="Constat",
+        payload=Finding(statement="Le CA baisse entre 2009 et 2012", evidence="voir table"),
+    )
+    assert contradicted_findings([years, invented, fair]) == [invented]
+    assert contradicted_findings([invented]) == []  # sans table, rien a comparer

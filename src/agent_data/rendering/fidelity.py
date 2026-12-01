@@ -48,17 +48,40 @@ def _labels(tables: list[Artifact]) -> set[str]:
     }
 
 
+def _table_years(tables: list[Artifact]) -> set[str]:
+    """Les annees presentes dans les tables (valeurs entieres ou dates ecrites en texte)."""
+    years: set[str] = set()
+    for t in tables:
+        for row in t.payload.rows:  # type: ignore[union-attr]
+            for v in row:
+                if isinstance(v, str):
+                    years.update(_YEAR.findall(v))
+                elif isinstance(v, int | float) and float(v).is_integer() and 1900 <= v <= 2100:
+                    years.add(str(int(v)))
+    return years
+
+
 def contradicted_findings(artifacts: list[Artifact]) -> list[Artifact]:
-    """Constats qui parlent des groupes d'une table avec des chiffres absents de cette table."""
+    """Constats qui parlent des groupes d'une table avec des chiffres absents de cette table,
+    ou qui ne citent que des annees absentes des tables.
+
+    Le second cas est un constat redige d'avance par le code, sans lien avec le calcul : sur le
+    run de 10 Go (donnees 2009-2012), « les ventes de 2018 (4 000 000 $) depassent celles de
+    2017 », recopie ensuite par la synthese. Le run d'1 Go avait deja cite « 2017 et 2018 ».
+    """
     tables = [a for a in results_only(artifacts) if a.payload.kind == "table"]
     if not tables:
         return []
-    numbers, labels = _table_numbers(tables), _labels(tables)
+    numbers, labels, years = _table_numbers(tables), _labels(tables), _table_years(tables)
     out = []
     for art in artifacts:
         if art.payload.kind != "finding":
             continue
         text = f"{art.payload.statement} {art.payload.evidence}"
+        cited = set(_YEAR.findall(text))
+        if years and cited and not cited & years:
+            out.append(art)
+            continue
         lowered = text.lower()
         if not any(re.search(rf"(?<!\w){re.escape(label)}(?!\w)", lowered) for label in labels):
             continue

@@ -261,7 +261,7 @@ def generate_code(
 
 #: Alias d'usage : `pd.` sans `import pandas as pd` est l'oubli le plus frequent du generateur
 #: (observe sur les CSV a `;` : il recopie `pd.read_csv(..., sep=';')` de la consigne).
-_ALIASES = {"pd": "import pandas as pd", "np": "import numpy as np"}
+_ALIASES = {"pd": "import pandas as pd", "np": "import numpy as np", "duckdb": "import duckdb"}
 
 
 def ensure_imports(code: str) -> str:
@@ -273,7 +273,8 @@ def ensure_imports(code: str) -> str:
     missing = [
         line
         for alias, line in _ALIASES.items()
-        if re.search(rf"\b{alias}\.", code) and not re.search(rf"\bas {alias}\b", code)
+        if re.search(rf"\b{alias}\.", code)
+        and not re.search(rf"\bas {alias}\b|^\s*import {alias}\b", code, re.M)
     ]
     return "\n".join([*missing, code]) if missing else code
 
