@@ -103,8 +103,9 @@ _GENERAL = {"tous", "toutes", "total", "totale", "ensemble", "all"}
 _SIBLINGS_NOTE = """
 
 Attention, colonnes proches : {pairs}. La premiere de chaque paire porte sur toutes les \
-observations, la seconde sur un sous-ensemble. Sauf si la question restreint explicitement a \
-ce sous-ensemble, utilise la premiere, et dis-le dans les hypotheses."""
+observations, la seconde sur un sous-ensemble. N'utilise la seconde que si la question nomme \
+ce sous-ensemble ; sinon, utilise la premiere et dis-le dans les hypotheses. Par exemple, \
+« {prefix} » sans autre precision designe « {general} »."""
 
 
 def sibling_columns(profiles: list[DatasetProfile]) -> list[tuple[str, str]]:
@@ -146,7 +147,14 @@ def build_prompt(question: str, profiles: list[DatasetProfile], *, max_steps: in
     pairs = sibling_columns(profiles)
     if pairs:
         listed = " ; ".join(f"« {a} » / « {b} »" for a, b in pairs)
-        prompt += _SIBLINGS_NOTE.format(pairs=listed)
+        general, restricted = pairs[-1]
+        common = []
+        for x, y in zip(general.split(), restricted.split(), strict=False):
+            if x != y:
+                break
+            common.append(x)
+        prefix = " ".join(common).lower() or general
+        prompt += _SIBLINGS_NOTE.format(pairs=listed, prefix=prefix, general=general)
     return prompt
 
 
