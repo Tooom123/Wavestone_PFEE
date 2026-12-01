@@ -22,6 +22,9 @@ Regles :
 sur une information presente (une colonne, une periode couverte par les dates) ? Si ce \
 n'est pas le cas, tu ne cherches pas d'indicateur de substitution : tu mets \
 "answerable" a false et tu dis ce qui manque.
+- Une question sur la qualite des donnees (doublons, valeurs manquantes, inconnues ou \
+incoherentes) est toujours realisable : le code la calcule sur le fichier complet, meme si le \
+profil ne la montre pas.
 - Pour comparer des groupes, une etape calcule l'indicateur (taux, moyenne) de chaque \
 groupe, pas seulement un test ou un coefficient.
 - Quand la question est ambigue, tu choisis une definition mesurable et tu l'ecris \

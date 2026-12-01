@@ -25,7 +25,14 @@ MAX_TOP_VALUES = 10
 """Nombre maximum de modalites remontees par colonne categorielle."""
 
 CATEGORICAL_MAX_UNIQUE = 50
-"""Au-dela de ce nombre de modalites, une colonne texte est traitee comme du texte libre."""
+"""Au-dela de ce nombre de modalites, une colonne texte est traitee comme du texte libre..."""
+
+REPEATED_MAX_UNIQUE = 200
+REPEATED_MAX_RATIO = 0.02
+"""...sauf si ses valeurs se repetent beaucoup (au plus 200 modalites, chacune vue en moyenne
+50 fois) : « Gare de depart » (60 gares sur 13 000 lignes) est une categorie, pas un
+identifiant. Sans ses modalites, le generateur filtrait « Paris Montparnasse » sur une colonne
+ecrite « PARIS MONTPARNASSE » et ne trouvait rien."""
 
 LARGE_FILE_MB = 200
 """Au-dela, le profil est calcule par DuckDB sans charger le fichier (docs/scalabilite.md)."""
@@ -52,7 +59,10 @@ def _infer_kind(series: pd.Series) -> ColumnKind:
     if pd.api.types.is_datetime64_any_dtype(series):
         return ColumnKind.DATETIME
     # Objet ou chaine : categoriel si peu de modalites distinctes, sinon texte libre.
-    if series.nunique(dropna=True) <= CATEGORICAL_MAX_UNIQUE:
+    unique = series.nunique(dropna=True)
+    if unique <= CATEGORICAL_MAX_UNIQUE:
+        return ColumnKind.CATEGORICAL
+    if unique <= REPEATED_MAX_UNIQUE and unique <= REPEATED_MAX_RATIO * len(series):
         return ColumnKind.CATEGORICAL
     return ColumnKind.TEXT
 

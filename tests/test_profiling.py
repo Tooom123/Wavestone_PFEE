@@ -131,3 +131,18 @@ def test_separateur_virgule_par_defaut(tmp_path) -> None:
     path = tmp_path / "a.csv"
     path.write_text('client,montant\n"Dupont, Jean",12.5\n')
     assert detect_separator(path) == ","
+
+
+def test_texte_tres_repete_traite_comme_categorie() -> None:
+    """« Gare de depart » : 60 gares sur 13 000 lignes. Sans ses modalites, le generateur
+    filtrait « Paris Montparnasse » sur une colonne ecrite en majuscules."""
+    import pandas as pd
+
+    from agent_data.profiling.profiler import profile_column
+    from agent_data.schemas import ColumnKind
+
+    gares = pd.Series([f"GARE {i % 60}" for i in range(6000)], name="Gare de départ")
+    profile = profile_column(gares)
+    assert profile.kind is ColumnKind.CATEGORICAL and profile.top_values
+    noms = pd.Series([f"Client {i}" for i in range(6000)], name="client")
+    assert profile_column(noms).kind is ColumnKind.TEXT  # identifiants : jamais montres

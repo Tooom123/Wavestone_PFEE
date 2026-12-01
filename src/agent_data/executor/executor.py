@@ -41,6 +41,9 @@ volumineux : suis alors la consigne « Fichiers volumineux ».
   tableau contenant du texte echoue.
 - Pour un modele de ML, encode les colonnes categorielles (`pd.get_dummies`) et retire
   les identifiants avant l'entrainement.
+- Pour filtrer sur une valeur texte citee dans la question (une gare, une region), reprends
+  son ecriture exacte dans les modalites du profil, ou compare sans tenir compte de la casse
+  (`df[col].str.upper() == 'PARIS MONTPARNASSE'`).
 - Tu ecris tes resultats dans /workspace/out/ sous forme de fichiers JSON d'artefacts.
 - Tu reponds UNIQUEMENT par un bloc de code Python, sans explication autour."""
 
