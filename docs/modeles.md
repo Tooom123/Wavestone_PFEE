@@ -49,8 +49,9 @@ actuel).
 
 | Poste | Valeur | Statut |
 |---|---|---|
-| Durée d'un passage du golden dataset | 21 min (24 questions) | mesuré le 11/11/2026 |
-| Énergie GPU d'un passage | ≈ 45 Wh, soit < 0,01 € d'électricité | estimé : ~130 W moyens mesurés pendant les runs × 21 min |
+| Durée d'un passage du golden dataset | 55 à 60 min (56 questions) ; 21 min pour les 24 d'origine | mesuré le 01/12/2026 |
+| Énergie GPU d'un passage | ≈ 130 Wh, soit ≈ 0,02 € d'électricité | estimé : ~130 W moyens mesurés pendant les runs × 60 min |
+| Deux passages, pour juger la stabilité (`stabilite.md`) | ≈ 2 h | mesuré le 01/12/2026 |
 | Notation RAGAS optionnelle | ≈ 10 min | mesuré |
 | Relecture humaine des échecs (`docs/eval/resultats.md`) | ≈ 1 h | hypothèse |
 | Téléchargement du modèle | 5 à 10 Go | mesuré (tailles Ollama) |

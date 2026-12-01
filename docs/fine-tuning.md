@@ -10,7 +10,7 @@ déjà en place. Aucun modèle n'a encore été entraîné.
 |---|---|---|
 | Générateur de code (`qwen2.5-coder:14b`) | Code en erreur à corriger, boucle épuisée sans résultat (`cmp_seniors`), constats aux chiffres faux (`cmp_contrat`) | **Oui, en premier** : la tâche est étroite (Python ou DuckDB, contrat d'artefacts fixe), et un bon exemple se vérifie automatiquement |
 | Synthèse (`gemma4:e4b`) | Chiffres absents des résultats | Non : le contrôle de fidélité déterministe (`docs/garde-fous.md`) le traite sans entraînement |
-| Planificateur | Décisions de faisabilité : 24/24 | Non |
+| Planificateur | Décisions de faisabilité justes sur les 24 questions d'origine ; refus à tort d'une question sur les doublons (corrigé par une consigne, 01/12) | Non |
 | Critique | Pas de défaut mesuré | Non |
 
 **Lien avec les 10 Go.** Le LLM ne voit que le profil des données : un modèle spécialisé ne coûte
@@ -36,9 +36,9 @@ ne change pas avec la formulation, c'est ce qui rend la vérification gratuite. 
 reprend où elle s'est arrêtée : elle peut tourner une nuit, en plusieurs fois.
 
 **Pas de fuite vers l'évaluation.** Entraîner sur des paraphrases du golden puis évaluer sur le
-golden mesurerait la mémoire du modèle. Découpage : la collecte ne porte que sur `telco_churn` et
-`superstore` ; `personality` reste réservé à l'évaluation, avec des questions nouvelles
-rédigées après l'entraînement.
+golden mesurerait la mémoire du modèle. Découpage : la collecte ne porte que sur `telco_churn`,
+`superstore` et `bank_marketing` ; `personality` et `tgv_regularite` restent réservés à
+l'évaluation.
 
 ## Entraînement et mise en service
 
@@ -55,9 +55,9 @@ rédigées après l'entraînement.
 
 | Poste | Ordre de grandeur |
 |---|---|
-| Générer les données : 150 reformulations à environ 55 s (mesuré sur l'essai du 01/12) | ~2 h 30 de GPU, environ 0,15 € d'électricité (≈ 340 W à 0,16 €/kWh) |
-| Entraîner (QLoRA 7B, quelques centaines d'exemples, RTX 4070 SUPER) | 1 à 2 h de GPU, ESTIMÉ |
-| Évaluer et adopter (golden dataset complet) | ~21 min de calcul (`docs/modeles.md`) |
+| Générer les données : 173 reformulations à environ 75 s | 3 h 40 de GPU, MESURÉ le 01/12 ; environ 0,20 € d'électricité (≈ 340 W à 0,16 €/kWh) |
+| Entraîner (QLoRA 3B, 155 exemples, 3 époques, RTX 4070 SUPER) | 10 min, 6,9 Go de mémoire GPU, MESURÉ le 01/12 ; le 7B : de l'ordre de 30 min, ESTIMÉ |
+| Évaluer et adopter (golden dataset complet) | ~1 h de calcul par passage (`docs/modeles.md`) |
 | Relire les exemples et les résultats | quelques heures d'ingénieur, HYPOTHÈSE : le vrai coût |
 
 Un modèle spécialisé ajoute une **charge de maintenance** : à chaque nouvelle version du modèle
@@ -67,13 +67,46 @@ si le gain mesuré sur le golden le justifie.
 
 ## État au 01/12/2026
 
-- Fait : collecte (`scripts/finetune_collect.py`), export des exemples
-  (`scripts/finetune_data.py`), plan et code enregistrés par `run_golden.py`, adoption
-  conditionnelle (`upgrade_model.py`), juge d'évaluation comparé (`docs/eval/juges.md`).
-- Essai de collecte : 3 questions, 3 reformulations chacune, 9 réponses justes sur 9, environ
-  55 s par reformulation. Avec les 15 questions réussies du golden sur les deux jeux
-  d'entraînement : **24 exemples**. Une reformulation peut glisser de sens (« performance en
-  matière de rétention » pour « taux de résiliation ») : la vérification par les faits attendus
-  la garde si le calcul reste le même, à relire avant l'entraînement.
-- À faire : la collecte complète (15 questions × 10 reformulations, environ 2 h 30 de GPU),
-  le premier entraînement QLoRA, la mesure du gain.
+**Collecte complète.** 28 questions des trois jeux d'entraînement (telco, superstore, banque),
+6 reformulations chacune : 173 traitées, **129 gardées** (faits attendus retrouvés), soit avec
+les 26 questions réussies du golden **155 exemples**. Environ 75 s par reformulation, 3 h 40 au
+total. Les reformulations rejetées sont surtout celles qui glissent de sens (« le meilleur mois »
+devenu « le mois le plus actif ») : la vérification par les faits les écarte d'elle-même.
+
+**Premier entraînement QLoRA** (détail : [`fine-tuning-resultats.md`](fine-tuning-resultats.md)).
+Sur `Qwen2.5-Coder-3B-Instruct` en 4 bits : 3 époques en 10 min sur la RTX 4070 SUPER, 6,9 Go de
+mémoire GPU au pic. Évalué sur 14 questions de deux jeux jamais vus, un seul essai, sans boucle :
+
+| | Code juste (faits retrouvés) |
+|---|---|
+| 3B de base | 5/14 |
+| 3B + adaptateur | **7/14** |
+
+Le gain vient de `personality` (4/7 → 7/7), un jeu au format proche des jeux d'entraînement.
+Sur `tgv_regularite` (0/7 pour les deux) les échecs tiennent au format français, absent de
+l'entraînement : apostrophes dans les en-têtes (`'Gare d'arrivée'` casse la chaîne) et mois
+stockés en texte (`2018-01`). Un modèle spécialisé n'apprend que ce qu'il a vu : la collecte doit
+couvrir les formats des clients. Ces deux erreurs ont aussi reçu une consigne et un indice
+déterministes dans l'agent (`docs/garde-fous.md`).
+
+**Pourquoi le 3B et pas le 7B.** Le 7B demande environ 5 Go de modèle quantifié en plus de 5 Go
+d'environnement (torch, CUDA) : le disque du poste n'avait que 13 Go libres. Le 3B valide la
+chaîne complète (données → entraînement → évaluation dans le sandbox) ; le 7B se fait de la
+même façon sur un poste mieux doté ou un GPU loué (`docs/finops/`, section 3).
+
+**Ce qui manque pour adopter un modèle entraîné.** Fusionner l'adaptateur, le convertir en
+GGUF pour Ollama, puis le faire passer par `upgrade_model.py --role coder` (le golden complet,
+avec la boucle de correction). Tant que le 3B entraîné n'atteint pas le 14B de l'agent, il
+n'y a rien à adopter : la valeur de ce premier essai est la chaîne et la mesure.
+
+```bash
+uv run python scripts/finetune_collect.py --variantes 6          # collecte (~3 h 40)
+uv run python scripts/finetune_data.py                           # export des exemples
+uv run python scripts/finetune_data.py --evaluation              # questions réservées
+uv venv .agent_data/qlora-venv --python 3.12
+VIRTUAL_ENV=.agent_data/qlora-venv uv pip install torch==2.5.1 transformers==4.46.3 \
+    peft==0.13.2 trl==0.12.2 bitsandbytes==0.45.0 accelerate==1.1.1 datasets==3.1.0
+.agent_data/qlora-venv/bin/python scripts/finetune_qlora.py                    # entraînement
+.agent_data/qlora-venv/bin/python scripts/finetune_qlora.py --generation-seule # génération
+uv run python scripts/finetune_eval.py                           # sandbox et rapport
+```

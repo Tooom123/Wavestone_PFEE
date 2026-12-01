@@ -140,8 +140,8 @@ confronter à l'équipe d'exploitation de Wavestone.
 Mis en place (point e) : voir [`../modeles.md`](../modeles.md). Le condensat de chaque modèle est
 figé dans `models.lock.json` avec le score du golden dataset ; `agent-data modeles verifier`
 détecte un écart ; `scripts/upgrade_model.py` n'adopte un modèle que si le golden dataset ne
-régresse dans aucune catégorie. Une mise à jour coûte un passage du golden dataset (21 min,
-moins d'un centime d'électricité) et surtout du temps d'ingénieur, compté dans `ops_hours_*`.
+régresse dans aucune catégorie. Une mise à jour coûte un passage du golden dataset (environ
+1 h pour 56 questions, quelques centimes d'électricité) et surtout du temps d'ingénieur, compté dans `ops_hours_*`.
 
 ## Limites
 
