@@ -1,6 +1,7 @@
 """Note le code genere par le modele de base et par le modele entraine (QLoRA).
 
-    uv run python scripts/finetune_eval.py      # apres scripts/finetune_qlora.py
+    uv run python scripts/finetune_eval.py      # apres scripts/finetune_qlora.py (3B et/ou 7B)
+    uv run python scripts/finetune_eval.py --ollama ""   # sans le modele de production
 
 Chaque code est execute dans le sandbox de l'agent (Docker, sans reseau) sur le jeu de la
 question, et ses resultats sont compares aux faits attendus du golden dataset : c'est le
@@ -13,8 +14,10 @@ Rapport agrege, publiable : docs/fine-tuning-resultats.md. Le code genere reste 
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
@@ -26,7 +29,7 @@ from agent_data.eval import golden, metrics  # noqa: E402
 from agent_data.llm.parsing import ParseError, extract_python  # noqa: E402
 from agent_data.sandbox import DockerSandbox, MountedDataset  # noqa: E402
 
-RUN = ROOT / ".agent_data/finetune/qlora"
+WORK = ROOT / ".agent_data/finetune"
 REPORT = ROOT / "docs/fine-tuning-resultats.md"
 
 
@@ -47,68 +50,120 @@ def score(generation: dict, case: golden.GoldenCase, sandbox: DockerSandbox) -> 
     return {"ran": result.ok, "recall": best, "error": "" if result.ok else result.stderr[-200:]}
 
 
-def main() -> int:
-    data = json.loads((RUN / "generations.json").read_text())
+RUNS = {"3B": WORK / "qlora", "7B": WORK / "qlora-7b"}
+
+
+def generate_ollama(model: str, prompts: list[dict]) -> list[dict]:
+    """Le code du modele de production (sans entrainement), au meme decodage glouton."""
+    from agent_data.config import Settings
+    from agent_data.llm import OllamaClient
+
+    client = OllamaClient(Settings(llm_temperature=0.0), model=model)
+    out = []
+    for p in prompts:
+        system, user = p["messages"][0]["content"], p["messages"][1]["content"]
+        started = time.monotonic()
+        out.append({"id": p["id"], "dataset": p["dataset"],
+                    "reply": client.complete(user, system=system),
+                    "seconds": round(time.monotonic() - started, 1)})  # fmt: skip
+        print(f"  {model} {p['id']} ({out[-1]['seconds']} s)", flush=True)
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ollama", default="qwen2.5-coder:14b",
+                        help="Modele de production a comparer (vide : aucun)")  # fmt: skip
+    args = parser.parse_args(argv)
+
     cases = {c.id: c for c in golden.load(ROOT / "docs/eval/golden.json")}
     sandbox = DockerSandbox(get_settings())
-    rows = []
-    for base, tuned in zip(data["base"], data["adapte"], strict=True):
-        case = cases[base["id"]]
-        a, b = score(base, case, sandbox), score(tuned, case, sandbox)
-        rows.append({"id": case.id, "dataset": case.dataset, "base": a, "adapte": b})
-        status = lambda s: f"{s['recall']:.0%} ({'ok' if s['ran'] else 'erreur'})"  # noqa: E731
-        print(f"{case.id:22} base {status(a)} | adapte {status(b)}", flush=True)
-    (RUN / "scores.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2))
-    REPORT.write_text(render(data, rows))
+    columns: list[tuple[str, list[dict]]] = []
+    trained: dict[str, dict] = {}
+    for size, run in RUNS.items():
+        path = run / "generations.json"
+        if not path.exists():
+            continue
+        data = json.loads(path.read_text())
+        trained[size] = data
+        columns += [(f"{size} de base", data["base"]), (f"{size} + QLoRA", data["adapte"])]
+    if args.ollama:
+        cache = WORK / f"ollama-{args.ollama.replace(':', '-')}.json"
+        if cache.exists():
+            reference = json.loads(cache.read_text())
+        else:
+            prompts = [
+                json.loads(line) for line in (WORK / "evaluation.jsonl").read_text().splitlines()
+            ]
+            reference = generate_ollama(args.ollama, prompts)
+            cache.write_text(json.dumps(reference, ensure_ascii=False, indent=2))
+        columns.append((f"{args.ollama} (production)", reference))
+
+    scores: dict[str, list[dict]] = {}
+    for label, generations in columns:
+        scores[label] = []
+        for g in generations:
+            s = score(g, cases[g["id"]], sandbox) | {"id": g["id"]}
+            scores[label].append(s)
+            print(f"{label:28} {g['id']:22} {s['recall']:.0%} {'ok' if s['ran'] else 'erreur'}",
+                  flush=True)  # fmt: skip
+    (WORK / "scores.json").write_text(json.dumps(scores, ensure_ascii=False, indent=2))
+    REPORT.write_text(render(trained, scores))
     print(f"Rapport : {REPORT}")
     return 0
 
 
-def render(data: dict, rows: list[dict]) -> str:
-    train = data["train"]
-    n = len(rows)
-
-    def summary(key: str) -> tuple[int, int, float]:
-        ran = sum(r[key]["ran"] for r in rows)
-        complete = sum(r[key]["recall"] == 1.0 for r in rows)
-        mean = sum(r[key]["recall"] for r in rows) / n if n else 0.0
-        return ran, complete, mean
-
+def render(trained: dict[str, dict], scores: dict[str, list[dict]]) -> str:
     lines = [
-        "# Fine-tuning : premier entraînement QLoRA",
+        "# Fine-tuning : entraînements QLoRA",
         "",
         f"> Généré par `scripts/finetune_eval.py` le {date.today().isoformat()}. Démarche : "
         "[`fine-tuning.md`](fine-tuning.md).",
         "",
-        "## Entraînement",
+        "## Entraînements",
         "",
-        "| | |",
-        "|---|---|",
-        f"| Modèle de base | `{data['model']}` (4 bits) |",
-        f"| Exemples (code validé, jeux d'entraînement) | {train['examples']} |",
-        f"| Époques | {train['epochs']} |",
-        f"| Longueur des exemples (tokens) | {train['tokens_mean']} en moyenne, "
-        f"{train['tokens_max']} au plus |",
-        f"| Durée | {train['seconds'] / 60:.1f} min (RTX 4070 SUPER) |",
-        f"| Mémoire GPU au pic | {train['peak_vram_gb']} Go |",
-        f"| Perte (début → fin) | {train['loss_first']:.3f} → {train['loss_last']:.3f} |",
+        "| | " + " | ".join(trained) + " |",
+        "|---|" + "---|" * len(trained),
+    ]
+    rows = [
+        ("Modèle de base", lambda d: f"`{d['model']}` (4 bits)"),
+        ("Exemples (code validé, jeux d'entraînement)", lambda d: str(d["train"]["examples"])),
+        ("Époques", lambda d: str(d["train"]["epochs"])),
+        ("Longueur des exemples (tokens)",
+         lambda d: f"{d['train']['tokens_mean']} en moyenne, {d['train']['tokens_max']} au plus"),
+        ("Durée (RTX 4070 SUPER)", lambda d: f"{d['train']['seconds'] / 60:.1f} min"),
+        ("Mémoire GPU au pic", lambda d: f"{d['train']['peak_vram_gb']} Go"),
+        ("Perte (début → fin)",
+         lambda d: f"{d['train']['loss_first']:.3f} → {d['train']['loss_last']:.3f}"),
+    ]  # fmt: skip
+    for name, cell in rows:
+        lines.append(f"| {name} | " + " | ".join(cell(d) for d in trained.values()) + " |")
+    first = next(iter(scores.values()), [])
+    n = len(first)
+    lines += [
         "",
         "## Évaluation sur des jeux jamais vus à l'entraînement",
         "",
         f"{n} questions du golden dataset sur `personality` et `tgv_regularite`. Même plan, même "
-        "prompt, un seul essai par modèle (sans boucle de correction). Le code est exécuté dans "
-        "le sandbox ; on compte les faits attendus présents dans ses résultats.",
+        "prompt, un seul essai par modèle (sans boucle de correction ni indice d'erreur). Le code "
+        "est exécuté dans le sandbox ; on compte les faits attendus présents dans ses résultats.",
         "",
         "| Modèle | Code exécuté sans erreur | Tous les faits trouvés | Part moyenne des faits |",
         "|---|---|---|---|",
     ]
-    for key, label in (("base", "3B de base"), ("adapte", "3B + adaptateur QLoRA")):
-        ran, complete, mean = summary(key)
+    for label, rows_ in scores.items():
+        ran = sum(r["ran"] for r in rows_)
+        complete = sum(r["recall"] == 1.0 for r in rows_)
+        mean = sum(r["recall"] for r in rows_) / n if n else 0.0
         lines.append(f"| {label} | {ran}/{n} | {complete}/{n} | {mean:.0%} |")
-    lines += ["", "| Question | Base | Adapté |", "|---|---|---|"]
-    for r in rows:
-        cell = lambda s: f"{s['recall']:.0%}" + ("" if s["ran"] else " (erreur)")  # noqa: E731
-        lines.append(f"| `{r['id']}` | {cell(r['base'])} | {cell(r['adapte'])} |")
+    labels = list(scores)
+    lines += ["", "| Question | " + " | ".join(labels) + " |", "|---|" + "---|" * len(labels)]
+    for i, case in enumerate(first):
+        cells = []
+        for label in labels:
+            r = scores[label][i]
+            cells.append(f"{r['recall']:.0%}" + ("" if r["ran"] else " (erreur)"))
+        lines.append(f"| `{case['id']}` | " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
 
 
