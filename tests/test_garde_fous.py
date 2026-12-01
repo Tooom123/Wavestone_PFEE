@@ -211,3 +211,15 @@ def test_indice_pour_une_colonne_texte_dans_un_calcul(csv_ventes) -> None:
         previous_code="df['Churn'].mean()", previous_error=error,
     )  # fmt: skip
     assert "Indice : une colonne texte" in prompt
+
+
+def test_imports_oublies_ajoutes() -> None:
+    """Observe le 01/12 sur bank_marketing : `pd.read_csv(..., sep=';')` sans import."""
+    from agent_data.executor.executor import ensure_imports
+
+    code = "df = pd.read_csv('/workspace/data/b.csv', sep=';')\nx = np.mean([1])"
+    fixed = ensure_imports(code)
+    assert fixed.startswith("import pandas as pd\nimport numpy as np\n")
+    already = "import pandas as pd\ndf = pd.DataFrame()"
+    assert ensure_imports(already) == already
+    assert ensure_imports("print(1)") == "print(1)"

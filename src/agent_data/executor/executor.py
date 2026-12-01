@@ -10,6 +10,7 @@ d'artefacts : c'est la frontiere entre l'etage 1 et l'etage 2.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from agent_data.llm import LLMClient, get_client
@@ -242,4 +243,23 @@ def generate_code(
         previous_error=previous_error,
         reference=reference,
     )
-    return extract_python(client.complete(prompt, system=SYSTEM_PROMPT))
+    return ensure_imports(extract_python(client.complete(prompt, system=SYSTEM_PROMPT)))
+
+
+#: Alias d'usage : `pd.` sans `import pandas as pd` est l'oubli le plus frequent du generateur
+#: (observe sur les CSV a `;` : il recopie `pd.read_csv(..., sep=';')` de la consigne).
+_ALIASES = {"pd": "import pandas as pd", "np": "import numpy as np"}
+
+
+def ensure_imports(code: str) -> str:
+    """Ajoute en tete les imports d'alias utilises mais jamais importes.
+
+    Un oubli d'import coute un essai complet de la boucle (execution, critique, correction)
+    pour une erreur qu'une regle fixe corrige sans risque.
+    """
+    missing = [
+        line
+        for alias, line in _ALIASES.items()
+        if re.search(rf"\b{alias}\.", code) and not re.search(rf"\bas {alias}\b", code)
+    ]
+    return "\n".join([*missing, code]) if missing else code
