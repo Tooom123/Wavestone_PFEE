@@ -223,3 +223,13 @@ def test_imports_oublies_ajoutes() -> None:
     already = "import pandas as pd\ndf = pd.DataFrame()"
     assert ensure_imports(already) == already
     assert ensure_imports("print(1)") == "print(1)"
+
+
+def test_indices_des_en_tetes_francais() -> None:
+    """Observe le 01/12 sur tgv_regularite : apostrophes dans les en-tetes, mois en texte."""
+    from agent_data.executor.executor import error_hint
+
+    assert "guillemets doubles" in error_hint("SyntaxError: unterminated string literal")
+    assert "pd.to_datetime" in error_hint(
+        "AttributeError: Can only use .dt accessor with datetimelike values"
+    )

@@ -32,6 +32,8 @@ Contraintes absolues :
 volumineux : suis alors la consigne « Fichiers volumineux ».
 - Les noms de colonnes contenant un espace s'ecrivent df['Order Date'] : jamais dans une
   requete SQL, ou ils seraient pris pour des chaines de caracteres.
+- Un nom de colonne qui contient une apostrophe s'ecrit entre guillemets doubles :
+  df["Gare d'arrivée"], jamais df['Gare d'arrivée'] (erreur de syntaxe).
 - Tu convertis explicitement les colonnes de dates avec `pd.to_datetime` avant d'en
   extraire une annee ou un mois.
 - Toute valeur ecrite dans un artefact doit etre un type Python natif (int, float, str) :
@@ -196,6 +198,17 @@ _HINTS = (
         "Verifie son type dans les colonnes ci-dessus et convertis-la avant le calcul : pour une "
         "colonne Yes/No, `(df['Col'] == 'Yes').astype(int)` ; pour des nombres stockes en texte, "
         "`pd.to_numeric(df['Col'], errors='coerce')`.",
+    ),
+    (
+        ("unterminated string literal", "invalid syntax"),
+        "erreur de syntaxe : un nom de colonne contient sans doute une apostrophe "
+        "(« Gare d'arrivée ») et coupe la chaine. Ecris-le entre guillemets doubles : "
+        'df["Gare d\'arrivée"].',
+    ),
+    (
+        ("can only use .dt accessor",),
+        "la colonne de dates est encore du texte (« 2018-01 ») : convertis-la d'abord avec "
+        "`pd.to_datetime(df['Date'])` avant `.dt.year`, ou prends l'annee avec `.str[:4]`.",
     ),
     (
         ("is out of bounds for axis 0 with size 0", "can only convert an array of size 1"),
