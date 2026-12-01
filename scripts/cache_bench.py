@@ -132,7 +132,11 @@ def _passed(run: dict) -> str:
 
 
 def _served(run: dict) -> str:
-    return run["cache"]["match"] if run["cache"] else "non (run complet)"
+    if run["cache"]:
+        return run["cache"]["match"]
+    if "chiffre_signale" in run["guardrails"] or "plafond_iterations" in run["guardrails"]:
+        return "non (run complet) ; pas mis en cache : chiffre à vérifier ou essais épuisés"
+    return "non (run complet)"
 
 
 def render(data: dict) -> str:
