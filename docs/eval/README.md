@@ -119,6 +119,19 @@ complet (Docker).
 sont calculés (rappel 100 %) mais la synthèse cite d'autres chiffres (26,54 %, le taux global, au
 lieu de 42,7 %). Score enregistré comme référence dans `models.lock.json`.
 
+**Passage complet du 01/12/2026 : 24/24 aux métriques**, nouvelle référence dans
+`models.lock.json`. Trois corrections, chacune vérifiée isolément avant le passage complet :
+- `cmp_contrat` : le contrôle de fidélité de la synthèse (`docs/garde-fous.md`) écarte le
+  constat aux chiffres faux, la synthèse cite la table juste ;
+- `cmp_seniors` : un indice déterministe dit au générateur de code qu'une colonne Yes/No entre
+  dans un calcul ; il passe au 2e essai au lieu d'épuiser les 5 (3 runs sur 3) ;
+- la réécriture d'une synthèse aux chiffres non étayés demande de recopier les chiffres : un
+  passage du 01/12 avait arrondi 406,58 et 1 106,03 en « 400 » et « 1000 ».
+
+**À lire avec la limite oui/non** (section Limites) : `cmp_seniors` et `cmp_enfants` passent sur
+leurs chiffres, mais leur réponse commence par un « Non » à contresens. Le score de 24/24 mesure
+les chiffres, pas encore le sens de la conclusion.
+
 **Corrections apportées au golden dataset après le premier passage.** Relire les échecs a montré
 trois défauts de l'évaluation, corrigés et testés (le premier passage, re-noté, passe de 15 à
 17/24 sans qu'aucun autre verdict ne bouge) :
