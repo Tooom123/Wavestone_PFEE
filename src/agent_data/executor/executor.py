@@ -161,7 +161,7 @@ def build_prompt(
             problem = "\n".join(critique.issues) + (
                 f"\nCorrection attendue : {critique.suggestion}" if critique.suggestion else ""
             )
-        hint = error_hint(previous_error)
+        hint = error_hint(previous_error, previous_code)
         if hint:
             problem += f"\nIndice : {hint}"
         sections.append(
@@ -203,10 +203,21 @@ _HINTS = (
 )
 
 
-def error_hint(error: str | None) -> str:
-    """Un indice de correction deterministe pour une erreur d'execution connue, sinon ''."""
+def error_hint(error: str | None, code: str = "") -> str:
+    """Un indice de correction deterministe pour une erreur d'execution connue, sinon ''.
+
+    Le code precedent precise l'indice : une selection vide apres un `dropna` sur le tableau
+    d'un `pct_change` vient presque toujours de la premiere annee, retiree puis cherchee.
+    """
     text = (error or "").lower()
-    return next((hint for keys, hint in _HINTS if any(k in text for k in keys)), "")
+    hint = next((hint for keys, hint in _HINTS if any(k in text for k in keys)), "")
+    if hint.startswith("la selection est vide") and "dropna" in code and "pct_change" in code:
+        hint += (
+            " Ici, `dropna()` apres `pct_change()` supprime la premiere annee (sa variation est "
+            "vide) : la ligne de cette annee n'existe plus. Lis les montants AVANT le `dropna`, "
+            "ou ne fais pas de `dropna` sur le tableau des montants."
+        )
+    return hint
 
 
 def generate_code(

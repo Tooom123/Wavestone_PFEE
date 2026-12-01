@@ -194,6 +194,9 @@ def test_indice_pour_une_colonne_texte_dans_un_calcul(csv_ventes) -> None:
     # tmp_ca_annuel : la premiere annee retiree par un dropna, puis cherchee.
     empty = "IndexError: index 0 is out of bounds for axis 0 with size 0"
     assert "selection est vide" in error_hint(empty)
+    code = "s['g'] = s['Sales'].pct_change()\ns.dropna(inplace=True)\ns.loc[s.Year == 2009]"
+    assert "premiere annee" in error_hint(empty, code)
+    assert "premiere annee" not in error_hint(empty, "df.loc[df.Year == 2009]")
     plan = AnalysisPlan.model_validate(
         {
             "question": "q",
