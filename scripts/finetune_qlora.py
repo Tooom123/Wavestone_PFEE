@@ -2,6 +2,7 @@
 
     .agent_data/qlora-venv/bin/python scripts/finetune_qlora.py            # ~15 min
     .agent_data/qlora-venv/bin/python scripts/finetune_qlora.py --epochs 3
+    .agent_data/qlora-venv/bin/python scripts/finetune_qlora.py --generation-seule
 
 Environnement a part (torch, transformers, peft, trl, bitsandbytes) : ces dependances, plusieurs
 Go, n'ont pas leur place dans celles de l'agent. Installation : docs/fine-tuning.md.
@@ -158,15 +159,28 @@ def main() -> int:
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--data", default=str(WORK / "coder.jsonl"))
     parser.add_argument("--evaluation", default=str(WORK / "evaluation.jsonl"))
+    parser.add_argument(
+        "--generation-seule",
+        action="store_true",
+        help="Reprend l'adaptateur deja entraine (la generation tourne dans un processus neuf)",
+    )
     args = parser.parse_args()
 
     unload_ollama()
     examples, prompts = load(Path(args.data)), load(Path(args.evaluation))
     run = WORK / "qlora"
     run.mkdir(parents=True, exist_ok=True)
-    print(f"Entrainement : {len(examples)} exemples, {args.epochs} epoques, base {BASE}")
-    stats = train(examples, run, args.epochs)
-    print(json.dumps(stats, indent=2))
+    if args.generation_seule:
+        stats = json.loads((run / "train.json").read_text())
+    else:
+        print(f"Entrainement : {len(examples)} exemples, {args.epochs} epoques, base {BASE}")
+        stats = train(examples, run, args.epochs)
+        (run / "train.json").write_text(json.dumps(stats, indent=2))
+        print(json.dumps(stats, indent=2))
+        # Le modele entraine reste en memoire GPU jusqu'a la fin du processus : la generation
+        # se fait dans un second appel (--generation-seule).
+        print("Entrainement termine ; relancer avec --generation-seule")
+        return 0
     print(f"Generation sur {len(prompts)} questions reservees")
     generations = {
         "base": generate(prompts, None),
