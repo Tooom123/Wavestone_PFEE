@@ -105,7 +105,9 @@ def test_le_verrou_du_depot_suit_la_configuration_par_defaut() -> None:
         if line.endswith(tuple("0123456789bkm")) and "_MODEL=" in line
     )
     lock = model_lock.load(ROOT / "models.lock.json")
-    assert lock is not None and lock["golden"]["cases"] == 24
+    # Le score fige porte sur le golden dataset actuel, pas sur une version anterieure.
+    cases = len(json.loads((ROOT / "docs/eval/golden.json").read_text()))
+    assert lock is not None and lock["golden"]["cases"] == cases
     for role in ROLES:
         assert lock["roles"][role]["model"] == env[f"{role.upper()}_MODEL"]
         assert len(lock["roles"][role]["digest"]) == 64

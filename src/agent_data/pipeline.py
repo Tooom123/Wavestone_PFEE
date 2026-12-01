@@ -45,7 +45,11 @@ def analyze(
     if trace is not None:
         trace.emit("stage", name="synthesis", model=stage1.settings.model_for("synthesis"))
     synthesis = synthesize(
-        state.plan, state.artifacts, client=stage1.clients["synthesis"], trace=trace
+        state.plan,
+        state.artifacts,
+        client=stage1.clients["synthesis"],
+        trace=trace,
+        verifier=stage1.clients["critic"],
     )
     if cache is not None and _cacheable(state, trace):
         cache.store(

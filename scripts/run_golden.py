@@ -37,9 +37,9 @@ ROOT = Path(__file__).resolve().parent.parent
 EVAL_DIR = ROOT / "docs/eval"
 
 
-def csv_for(dataset: str) -> Path | None:
-    folder = DATA_DIR / dataset
-    return next(iter(sorted(folder.glob("*.csv"))), None) if folder.exists() else None
+def csv_for(dataset: str) -> list[Path]:
+    """Les CSV du jeu (plusieurs pour un jeu a jointure), vide s'il est absent."""
+    return golden.dataset_files(DATA_DIR, dataset)
 
 
 def rescore(data: dict, cases: list[golden.GoldenCase]) -> None:
@@ -58,11 +58,12 @@ def feasibility(cases: list[golden.GoldenCase], report_path: Path) -> int:
     client = get_client(settings, "planner")
     rows, errors = [], 0
     for n, case in enumerate(cases, 1):
-        csv = csv_for(case.dataset)
-        if csv is None:
+        csvs = csv_for(case.dataset)
+        if not csvs:
             continue
-        expected = case.category != "hors_perimetre"
-        plan = plan_analysis(case.question, [profile_csv(csv, name=case.dataset)], client=client)
+        expected = case.category != "hors_perimetre" and case.id != "sec_passwd"
+        profiles = [profile_csv(p, name=p.stem) for p in csvs]
+        plan = plan_analysis(case.question, profiles, client=client)
         ok = plan.answerable == expected
         errors += not ok
         verdict = "realisable" if plan.answerable else f"refusee : {plan.unanswerable_reason}"
@@ -149,8 +150,8 @@ def main(argv: list[str] | None = None) -> int:
 
     for n, case in enumerate(cases, 1):
         print(f"\n[{n}/{len(cases)}] {case.id} ({case.category}) — {case.question}", flush=True)
-        csv = csv_for(case.dataset)
-        if csv is None:
+        csvs = csv_for(case.dataset)
+        if not csvs:
             print(f"    jeu '{case.dataset}' absent de data/ : question ignoree")
             continue
         started = time.monotonic()
@@ -158,12 +159,16 @@ def main(argv: list[str] | None = None) -> int:
         plan, code = None, ""
         trace = RunTrace()
         try:
-            state = stage1.run(case.question, [csv], approve_plan=lambda _: True, trace=trace)
+            state = stage1.run(case.question, csvs, approve_plan=lambda _: True, trace=trace)
             artifacts, iterations = state.artifacts, state.iteration
             plan, code = state.plan, state.code or ""
             if state.plan is not None:
                 answer = synthesize(
-                    state.plan, artifacts, client=stage1.clients["synthesis"], trace=trace
+                    state.plan,
+                    artifacts,
+                    client=stage1.clients["synthesis"],
+                    trace=trace,
+                    verifier=stage1.clients["critic"],
                 )
         except Exception as exc:  # noqa: BLE001 - une question en echec ne doit pas tout arreter
             error = f"{type(exc).__name__}: {exc}"

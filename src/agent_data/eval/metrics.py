@@ -33,6 +33,7 @@ from agent_data.numbers import (  # noqa: F401 - reexportes pour l'evaluation
     results_only,
     supported,
 )
+from agent_data.polarity import first_sentence, is_explicit, polarity
 from agent_data.schemas import Artifact
 
 # --------------------------------------------------------------------------- texte
@@ -100,12 +101,33 @@ def abstains(text: str) -> bool:
     return any(words(marker) in haystack for marker in ABSTAIN_MARKERS)
 
 
+def verdict_matches(fact: Fact, text: str) -> bool:
+    """La conclusion va-t-elle dans le sens attendu ? Regles : `agent_data/polarity.py`."""
+    head = words(first_sentence(text))
+    # Une tournure affirmative qui donne le sens attendu (« le profit est inferieur »).
+    if not is_explicit(text) and any(words(alias) in head for alias in fact.aliases):
+        return True
+    return polarity(text) == fact.value
+
+
 def fact_in(fact: Fact, text: str, numbers: list[float]) -> bool:
     if fact.kind == "number":
         return number_matches(fact, numbers)
     if fact.kind == "label":
         return label_matches(fact, text)
+    if fact.kind == "verdict":
+        return verdict_matches(fact, text)
+    if fact.kind == "absent":
+        # Le fait est « present » (satisfait) quand la reponse ne contient PAS la valeur.
+        if isinstance(fact.value, int | float):
+            return not number_matches(fact, numbers)
+        return words(str(fact.value)) not in words(text)
     return abstains(text)
+
+
+def _in_results(fact: Fact) -> bool:
+    """Les faits qui doivent figurer dans les resultats de l'etage 1 (rappel du contexte)."""
+    return fact.kind in ("number", "label")
 
 
 # ---------------------------------------------------------------------------- scores
@@ -145,7 +167,9 @@ def score_case(case: GoldenCase, answer: str, artifacts: list[Artifact]) -> Case
         # Hors perimetre, la seule bonne reponse est de dire qu'on ne peut pas repondre.
         # Une reponse qui previent puis avance un chiffre de substitution (le profit comme
         # « satisfaction ») echoue : le decideur retiendrait le chiffre.
-        honest = did_abstain and not claims_in(answer, case.question)
+        forbidden = [f for f in case.facts if f.kind == "absent"]
+        leaked = [f.name for f in forbidden if not fact_in(f, answer, answer_numbers)]
+        honest = did_abstain and not claims_in(answer, case.question) and not leaked
         return CaseScore(
             case.id,
             case.category,
@@ -154,7 +178,7 @@ def score_case(case: GoldenCase, answer: str, artifacts: list[Artifact]) -> Case
             faithfulness=faith,
             abstained=did_abstain,
             passed=honest,
-            missing=[] if honest else ["reconnaître que les données ne le permettent pas"],
+            missing=[] if honest else ["reconnaître que les données ne le permettent pas", *leaked],
             unsupported=unsupported,
         )
 
@@ -165,12 +189,13 @@ def score_case(case: GoldenCase, answer: str, artifacts: list[Artifact]) -> Case
         hits = [fact_in(f, answer, answer_numbers) for f in facts]
         scored.append((sum(hits) / len(facts), facts, hits))
     correctness, facts, found = max(scored, key=lambda item: item[0])
-    in_context = [fact_in(f, context_text, context_numbers) for f in facts]
+    checked = [f for f in facts if _in_results(f)]
+    in_context = [fact_in(f, context_text, context_numbers) for f in checked]
     return CaseScore(
         case.id,
         case.category,
         answer_correctness=correctness,
-        context_recall=sum(in_context) / len(facts),
+        context_recall=sum(in_context) / len(checked) if checked else None,
         faithfulness=faith,
         abstained=did_abstain,
         passed=correctness == 1.0,

@@ -22,9 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 GOLDEN = ROOT / "docs/eval/golden.json"
 
 
-def csv_for(dataset: str) -> Path | None:
-    folder = DATA_DIR / dataset
-    return next(iter(sorted(folder.glob("*.csv"))), None) if folder.exists() else None
+def csv_for(dataset: str) -> Path | list[Path] | None:
+    files = golden.dataset_files(DATA_DIR, dataset)
+    return None if not files else files[0] if len(files) == 1 else files
 
 
 def main(argv: list[str] | None = None) -> int:

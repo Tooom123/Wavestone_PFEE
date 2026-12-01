@@ -127,7 +127,7 @@ def test_garde_fous_remontes_et_journalises(
     log = tmp_path / "journal.jsonl"
     monkeypatch.setenv("GUARDRAIL_LOG", str(log))
     critique_ko = '{"is_satisfactory": false, "issues": ["incomplet"]}'
-    llm = FakeLLM([plan_json, CODE, critique_ko, CODE, SATISFIED, "Synthese."])
+    llm = FakeLLM([plan_json, CODE, critique_ko, CODE, SATISFIED, "Synthese : 1."])
     client = _client(data_dir, llm, [ok_result, ok_result], human_validation=False)
 
     body = {"question": "Une question", "datasets": ["ventes"], "validate_plan": False}

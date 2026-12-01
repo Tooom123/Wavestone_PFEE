@@ -22,7 +22,7 @@ version d'Ollama, et **le score du golden dataset obtenu avec ces modèles** : 1
 |---|---|
 | `uv run agent-data modeles verifier` | Le poste sert-il exactement les modèles figés ? Code de sortie 1 sinon. |
 | `uv run agent-data check` | Inclut la même vérification, avec Docker et les données. |
-| `uv run agent-data modeles figer --golden docs/eval/resultats.json` | Fige les modèles actuels avec le score d'une évaluation. Refuse si l'évaluation a été faite avec d'autres modèles, ou si le score régresse (`--force` pour passer outre). |
+| `uv run agent-data modeles figer --golden docs/eval/resultats.json` | Fige les modèles actuels avec le score d'une évaluation. Refuse si l'évaluation a été faite avec d'autres modèles, ou si le score régresse (`--force` pour passer outre). Refuse aussi un golden dataset d'une autre taille : quand on l'élargit (24 → 56 questions le 01/12/2026), `--force` fige le nouveau score de référence. |
 | `uv run python scripts/upgrade_model.py --role coder --model <candidat> --pull` | Change le modèle d'un agent **seulement si le golden dataset ne régresse pas**. |
 
 Écarts détectés : `modele_change` (la configuration ne désigne plus le modèle figé),
@@ -49,8 +49,9 @@ actuel).
 
 | Poste | Valeur | Statut |
 |---|---|---|
-| Durée d'un passage du golden dataset | 21 min (24 questions) | mesuré le 11/11/2026 |
-| Énergie GPU d'un passage | ≈ 45 Wh, soit < 0,01 € d'électricité | estimé : ~130 W moyens mesurés pendant les runs × 21 min |
+| Durée d'un passage du golden dataset | 55 à 60 min (56 questions) ; 21 min pour les 24 d'origine | mesuré le 01/12/2026 |
+| Énergie GPU d'un passage | ≈ 130 Wh, soit ≈ 0,02 € d'électricité | estimé : ~130 W moyens mesurés pendant les runs × 60 min |
+| Deux passages, pour juger la stabilité (`stabilite.md`) | ≈ 2 h | mesuré le 01/12/2026 |
 | Notation RAGAS optionnelle | ≈ 10 min | mesuré |
 | Relecture humaine des échecs (`docs/eval/resultats.md`) | ≈ 1 h | hypothèse |
 | Téléchargement du modèle | 5 à 10 Go | mesuré (tailles Ollama) |
