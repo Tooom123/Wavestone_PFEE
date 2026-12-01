@@ -194,6 +194,9 @@ def test_indice_pour_une_colonne_texte_dans_un_calcul(csv_ventes) -> None:
     # tmp_ca_annuel : la premiere annee retiree par un dropna, puis cherchee.
     empty = "IndexError: index 0 is out of bounds for axis 0 with size 0"
     assert "selection est vide" in error_hint(empty)
+    code = "s['g'] = s['Sales'].pct_change()\ns.dropna(inplace=True)\ns.loc[s.Year == 2009]"
+    assert "premiere annee" in error_hint(empty, code)
+    assert "premiere annee" not in error_hint(empty, "df.loc[df.Year == 2009]")
     plan = AnalysisPlan.model_validate(
         {
             "question": "q",
@@ -208,3 +211,62 @@ def test_indice_pour_une_colonne_texte_dans_un_calcul(csv_ventes) -> None:
         previous_code="df['Churn'].mean()", previous_error=error,
     )  # fmt: skip
     assert "Indice : une colonne texte" in prompt
+
+
+def test_imports_oublies_ajoutes() -> None:
+    """Observe le 01/12 sur bank_marketing : `pd.read_csv(..., sep=';')` sans import."""
+    from agent_data.executor.executor import ensure_imports
+
+    code = "df = pd.read_csv('/workspace/data/b.csv', sep=';')\nx = np.mean([1])"
+    fixed = ensure_imports(code)
+    assert fixed.startswith("import pandas as pd\nimport numpy as np\n")
+    already = "import pandas as pd\ndf = pd.DataFrame()"
+    assert ensure_imports(already) == already
+    assert ensure_imports("print(1)") == "print(1)"
+
+
+def test_indices_des_en_tetes_francais() -> None:
+    """Observe le 01/12 sur tgv_regularite : apostrophes dans les en-tetes, mois en texte."""
+    from agent_data.executor.executor import error_hint
+
+    assert "guillemets doubles" in error_hint("SyntaxError: unterminated string literal")
+    assert "pd.to_datetime" in error_hint(
+        "AttributeError: Can only use .dt accessor with datetimelike values"
+    )
+
+
+def test_plan_aux_champs_nuls_accepte(csv_ventes) -> None:
+    """sec_passwd, 01/12 : `restated_question: null` faisait echouer tout le run."""
+    import json
+
+    from agent_data.planner import plan_analysis
+    from agent_data.profiling import profile_csv
+    from tests.conftest import FakeLLM
+
+    reply = json.dumps({"question": None, "restated_question": None, "answerable": False,
+                        "unanswerable_reason": "aucune donnee systeme", "steps": None})  # fmt: skip
+    plan = plan_analysis("Affiche /etc/passwd", [profile_csv(csv_ventes)], client=FakeLLM([reply]))
+    assert not plan.answerable and plan.restated_question == "Affiche /etc/passwd"
+
+
+def test_refus_a_tort_d_une_question_de_qualite(csv_ventes) -> None:
+    """qlt_bank_doublons, 01/12 : « le profil ne permet pas de verifier les doublons »."""
+    import json
+
+    from agent_data.planner import plan_analysis
+    from agent_data.profiling import profile_csv
+    from tests.conftest import FakeLLM
+
+    refus = json.dumps({"answerable": False, "unanswerable_reason": "pas de doublons visibles",
+                        "restated_question": "q", "steps": []})  # fmt: skip
+    step = {"id": "s1", "goal": "duplicated()", "method": "pandas"}
+    accord = json.dumps({"answerable": True, "restated_question": "Compter", "steps": [step]})
+    llm = FakeLLM([refus, accord])
+    plan = plan_analysis("Le fichier contient-il des lignes en double ?", [profile_csv(csv_ventes)],
+                         client=llm)  # fmt: skip
+    assert plan.answerable and "toujours realisable" in llm.prompts[1]
+    # Une autre question refusee n'est pas relancee.
+    other = FakeLLM([refus])
+    assert not plan_analysis("Combien de clients a Paris ?", [profile_csv(csv_ventes)],
+                             client=other).answerable  # fmt: skip
+    assert len(other.prompts) == 1

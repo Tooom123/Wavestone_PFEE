@@ -10,7 +10,8 @@ du golden dataset valident les faits attendus est gardee, avec son plan et son c
 terrain ne change pas avec la formulation : la verification est gratuite.
 
 Decoupage contre la fuite vers l'evaluation (docs/fine-tuning.md) : on ne collecte que sur
-`telco_churn` et `superstore` ; `personality` reste reserve a l'evaluation.
+`telco_churn`, `superstore` et `bank_marketing` ; `personality` et `tgv_regularite` restent
+reserves a l'evaluation.
 
 Reprise : les reformulations deja traitees (.agent_data/finetune/collecte.jsonl) sont sautees,
 la collecte peut etre interrompue et relancee. `scripts/finetune_data.py` lit ce fichier.
@@ -36,7 +37,7 @@ from agent_data.rendering import synthesize  # noqa: E402
 from agent_data.sandbox import docker_available  # noqa: E402
 
 OUT = ROOT / ".agent_data/finetune/collecte.jsonl"
-TRAIN_DATASETS = ("telco_churn", "superstore")
+TRAIN_DATASETS = ("telco_churn", "superstore", "bank_marketing")
 
 PROMPT = """Reformule la question suivante de {n} facons differentes, comme un decideur \
 pourrait la poser. Meme sens, meme indicateur, memes groupes, memes annees et memes chiffres ; \
@@ -94,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     cases = [
         c
         for c in golden.load(ROOT / "docs/eval/golden.json")
-        if c.dataset in TRAIN_DATASETS and c.category != "hors_perimetre"
+        if c.dataset in TRAIN_DATASETS and not any(f.kind == "abstain" for f in c.facts)
     ]
     if args.max:
         cases = cases[: args.max]
@@ -119,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
                 if state.plan is not None and state.plan.answerable:
                     answer = synthesize(
                         state.plan, state.artifacts, client=stage1.clients["synthesis"],
-                        trace=trace,
+                        trace=trace, verifier=stage1.clients["critic"],
                     )  # fmt: skip
             except Exception as exc:  # noqa: BLE001 - une reformulation en echec est ignoree
                 error = f"{type(exc).__name__}: {exc}"

@@ -2,6 +2,7 @@
 
     uv run python scripts/finetune_data.py                 # -> .agent_data/finetune/coder.jsonl
     uv run python scripts/finetune_data.py --stats         # volume disponible, sans ecrire
+    uv run python scripts/finetune_data.py --evaluation    # prompts des questions reservees
 
 Chaque exemple reproduit exactement l'appel du generateur de code dans l'agent : le prompt
 systeme et le prompt construits par `executor.build_prompt` (plan, profil, chemins, contrat
@@ -38,8 +39,10 @@ from agent_data.schemas import AnalysisPlan  # noqa: E402
 
 OUT = ROOT / ".agent_data/finetune/coder.jsonl"
 COLLECTE = ROOT / ".agent_data/finetune/collecte.jsonl"
-#: `personality` reste reserve a l'evaluation du modele entraine (docs/fine-tuning.md).
-TRAIN_DATASETS = ("telco_churn", "superstore")
+#: `personality` et `tgv_regularite` restent reserves a l'evaluation (docs/fine-tuning.md).
+TRAIN_DATASETS = ("telco_churn", "superstore", "bank_marketing")
+EVAL_DATASETS = ("personality", "tgv_regularite")
+EVAL_OUT = ROOT / ".agent_data/finetune/evaluation.jsonl"
 
 
 def _csv(dataset: str) -> Path | None:
@@ -110,12 +113,39 @@ def from_cache(path: Path) -> list[tuple[str, AnalysisPlan, Path, str]]:
     return out
 
 
+def evaluation_prompts(path: Path) -> list[dict]:
+    """Les prompts du generateur pour les questions des jeux reserves a l'evaluation.
+
+    Le plan vient du dernier passage du golden dataset : on compare deux generateurs de code
+    sur le meme plan, sans que le planificateur n'introduise de variation.
+    """
+    golden = {c["id"]: c for c in json.loads((ROOT / "docs/eval/golden.json").read_text())}
+    out = []
+    for r in json.loads(path.read_text())["results"]:
+        case = golden.get(r["id"])
+        if not case or case["dataset"] not in EVAL_DATASETS or not r.get("plan"):
+            continue
+        plan = AnalysisPlan.model_validate(r["plan"])
+        csv = _csv(case["dataset"])
+        if plan.answerable and csv is not None:
+            messages = example(plan, csv, "")["messages"][:2]
+            out.append({"id": r["id"], "dataset": case["dataset"], "messages": messages})
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", default=str(ROOT / "docs/eval/resultats.json"))
     parser.add_argument("--out", default=str(OUT))
     parser.add_argument("--stats", action="store_true")
+    parser.add_argument("--evaluation", action="store_true", help="Prompts des jeux reserves")
     args = parser.parse_args(argv)
+    if args.evaluation:
+        prompts = evaluation_prompts(Path(args.results))
+        EVAL_OUT.parent.mkdir(parents=True, exist_ok=True)
+        EVAL_OUT.write_text("".join(json.dumps(p, ensure_ascii=False) + "\n" for p in prompts))
+        print(f"{len(prompts)} prompt(s) d'evaluation : {EVAL_OUT}")
+        return 0
 
     cache = get_settings().cache_path
     golden, collected = from_golden(Path(args.results)), from_collecte(COLLECTE)

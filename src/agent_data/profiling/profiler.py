@@ -25,7 +25,14 @@ MAX_TOP_VALUES = 10
 """Nombre maximum de modalites remontees par colonne categorielle."""
 
 CATEGORICAL_MAX_UNIQUE = 50
-"""Au-dela de ce nombre de modalites, une colonne texte est traitee comme du texte libre."""
+"""Au-dela de ce nombre de modalites, une colonne texte est traitee comme du texte libre..."""
+
+REPEATED_MAX_UNIQUE = 200
+REPEATED_MAX_RATIO = 0.02
+"""...sauf si ses valeurs se repetent beaucoup (au plus 200 modalites, chacune vue en moyenne
+50 fois) : « Gare de depart » (60 gares sur 13 000 lignes) est une categorie, pas un
+identifiant. Sans ses modalites, le generateur filtrait « Paris Montparnasse » sur une colonne
+ecrite « PARIS MONTPARNASSE » et ne trouvait rien."""
 
 LARGE_FILE_MB = 200
 """Au-dela, le profil est calcule par DuckDB sans charger le fichier (docs/scalabilite.md)."""
@@ -52,7 +59,10 @@ def _infer_kind(series: pd.Series) -> ColumnKind:
     if pd.api.types.is_datetime64_any_dtype(series):
         return ColumnKind.DATETIME
     # Objet ou chaine : categoriel si peu de modalites distinctes, sinon texte libre.
-    if series.nunique(dropna=True) <= CATEGORICAL_MAX_UNIQUE:
+    unique = series.nunique(dropna=True)
+    if unique <= CATEGORICAL_MAX_UNIQUE:
+        return ColumnKind.CATEGORICAL
+    if unique <= REPEATED_MAX_UNIQUE and unique <= REPEATED_MAX_RATIO * len(series):
         return ColumnKind.CATEGORICAL
     return ColumnKind.TEXT
 
@@ -122,6 +132,28 @@ def profile_dataframe(
     )
 
 
+_SEPARATORS = ",;\t|"
+
+
+def detect_separator(path: Path) -> str:
+    """Le separateur de colonnes du CSV, deduit de son debut (virgule par defaut).
+
+    Un export francais (Excel, open data) separe souvent par `;` : lu avec la virgule par
+    defaut de pandas, il donnerait une seule colonne et un profil inutilisable.
+    """
+    import csv
+
+    with path.open(encoding="utf-8", errors="ignore", newline="") as f:
+        head = f.read(64_000)
+    try:
+        return csv.Sniffer().sniff(head, delimiters=_SEPARATORS).delimiter
+    except csv.Error:
+        first = head.splitlines()[0] if head else ""
+        counts = {sep: first.count(sep) for sep in _SEPARATORS}
+        best = max(counts, key=lambda sep: counts[sep])
+        return best if counts[best] else ","
+
+
 def profile_csv(
     path: str | Path,
     *,
@@ -144,12 +176,14 @@ def profile_csv(
     if not csv_path.exists():
         raise FileNotFoundError(f"CSV introuvable : {csv_path}")
     size_mb = csv_path.stat().st_size / 1e6
+    separator = read_csv_kwargs.get("sep") or detect_separator(csv_path)
     if engine == "duckdb" or (engine == "auto" and size_mb >= LARGE_FILE_MB):
-        return profile_large_csv(
+        profile = profile_large_csv(
             csv_path, name=name, include_top_values=include_top_values, size_mb=size_mb
         )
+        return profile.model_copy(update={"separator": separator})
 
-    df = pd.read_csv(csv_path, **read_csv_kwargs)
+    df = pd.read_csv(csv_path, **{"sep": separator, **read_csv_kwargs})
     if parse_dates:
         df = _coerce_dates(df)
 
@@ -159,7 +193,7 @@ def profile_csv(
         source_path=str(csv_path),
         include_top_values=include_top_values,
     )
-    return profile.model_copy(update={"size_mb": round(size_mb, 1)})
+    return profile.model_copy(update={"size_mb": round(size_mb, 1), "separator": separator})
 
 
 def profile_large_csv(

@@ -110,31 +110,31 @@ def _stage(tmp_path: Path, llm: FakeLLM, sandbox: FakeSandbox) -> Stage1:
 def test_deuxieme_question_identique_sans_recalcul(
     tmp_path: Path, csv_ventes: Path, plan_json: str, ok_result: ExecutionResult
 ) -> None:
-    llm = FakeLLM([plan_json, CODE, ACCEPT, "Le CA progresse."])
+    llm = FakeLLM([plan_json, CODE, ACCEPT, "Le CA progresse : 1."])
     sandbox = FakeSandbox([ok_result])
     stage = _stage(tmp_path, llm, sandbox)
     first, _ = analyze(Q, [csv_ventes], stage1=stage, trace=RunTrace())
 
     trace = RunTrace()
     second, state = analyze(Q.upper(), [csv_ventes], stage1=stage, trace=trace)
-    assert second.synthesis == first.synthesis == "Le CA progresse."
+    assert second.synthesis == first.synthesis == "Le CA progresse : 1."
     assert len(sandbox.codes) == 1 and not llm.responses  # aucun nouvel appel
     assert state.iteration == 0 and any("cache" in e for e in trace.events)
 
     # Sans cache demande explicitement : recalcul.
-    llm.responses += [plan_json, CODE, ACCEPT, "Recalcule."]
+    llm.responses += [plan_json, CODE, ACCEPT, "Recalcule : 1."]
     third, _ = analyze(Q, [csv_ventes], stage1=stage, use_cache=False)
-    assert third.synthesis == "Recalcule."
+    assert third.synthesis == "Recalcule : 1."
 
 
 def test_le_code_valide_sert_d_exemple(
     tmp_path: Path, csv_ventes: Path, plan_json: str, ok_result: ExecutionResult
 ) -> None:
-    llm = FakeLLM([plan_json, "```python\nreference_validee()\n```", ACCEPT, "Synthese."])
+    llm = FakeLLM([plan_json, "```python\nreference_validee()\n```", ACCEPT, "Synthese : 1."])
     stage = _stage(tmp_path, llm, FakeSandbox([ok_result]))
     analyze("Les ventes sont-elles bonnes ?", [csv_ventes], stage1=stage)
 
-    llm.responses += [plan_json, CODE, ACCEPT, "Autre synthese."]  # 2012 : pas de juge
+    llm.responses += [plan_json, CODE, ACCEPT, "Autre synthese : 1."]  # 2012 : pas de juge
     trace = RunTrace()
     analyze("Les ventes sont-elles bonnes en 2012 ?", [csv_ventes], stage1=stage, trace=trace)
     code_prompt = next(p for p in llm.prompts[-4:] if "Produis le script" in p)

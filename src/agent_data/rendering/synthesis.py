@@ -7,9 +7,12 @@ reproductible.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from agent_data.llm import LLMClient, get_client
+from agent_data.numbers import artifacts_content, numbers_in
+from agent_data.polarity import first_sentence, is_closed_question, polarity, words
 from agent_data.rendering.fidelity import contradicted_findings, unsupported_claims
 from agent_data.schemas import AnalysisPlan, Artifact
 
@@ -21,6 +24,8 @@ SYSTEM_PROMPT = """Tu restitues des resultats d'analyse a un decideur non techni
 Regles :
 - Tu reponds a la question posee, directement, des la premiere phrase.
 - Tu t'appuies uniquement sur les resultats fournis : aucun chiffre invente.
+- Tu recopies les chiffres sans les arrondir au-dela d'une decimale : 41,68 % s'ecrit 41,7 % \
+ou 41,68 %, jamais « 42 % » ni « environ 40 % » ; 1 106,03 s'ecrit 1 106, jamais « 1 100 ».
 - Tu rappelles les hypotheses retenues quand elles changent la lecture du resultat.
 - Quand tu compares des groupes, tu cites la valeur de chaque groupe (taux, moyenne) avant \
 de conclure, et ta conclusion va dans le sens de ces valeurs : si les seniors partent a \
@@ -49,6 +54,14 @@ Ta reponse precedente :
 Elle cite des chiffres ou des annees absents des resultats : {claims}. Reecris-la en ne citant \
 que des chiffres et des annees qui figurent dans les resultats ci-dessus, recopies tels quels \
 (arrondis au plus a l'unite ou a la decimale, jamais a la dizaine, a la centaine ou au millier)."""
+
+_NO_NUMBER = """
+
+Ta reponse precedente :
+{answer}
+
+Elle ne cite aucun chiffre des resultats ci-dessus. Reecris-la : reponds a la question posee en \
+3 a 6 phrases, en citant les chiffres cles des resultats."""
 
 _UNVERIFIED = " (Chiffres non retrouves dans les resultats, a verifier : {claims}.)"
 
@@ -136,14 +149,23 @@ def describe_artifacts(artifacts: list[Artifact], *, max_rows: int = 12) -> str:
     return "\n\n".join(blocks)
 
 
+def _numbers_of(artifacts: list[Artifact]) -> list[float]:
+    return artifacts_content(artifacts)[1]
+
+
 def synthesize(
     plan: AnalysisPlan,
     artifacts: list[Artifact],
     *,
     client: LLMClient | None = None,
     trace: RunTrace | None = None,
+    verifier: LLMClient | None = None,
 ) -> str:
     """Produit la reponse en langage naturel destinee au decideur.
+
+    Avec un `verifier` (un second modele, le critique), une question fermee (oui/non) fait
+    controler le sens de la conclusion : « Non, les seniors ne resilient pas davantage »
+    devant 41 % contre 24 % est reecrit une fois, puis signale si le defaut persiste.
 
     Deux garde-fous de fidelite (voir `rendering/fidelity.py`) : les constats contredits par
     une table sont ecartes avant la redaction ; une reponse qui cite un chiffre absent des
@@ -173,6 +195,16 @@ def synthesize(
     )
     context = f"{plan.question} {plan.restated_question} {assumptions}"
     answer = client.complete(prompt, system=SYSTEM_PROMPT)
+    if verifier is not None and is_closed_question(plan.question):
+        answer = _check_conclusion(
+            answer, prompt, plan.question, describe_artifacts(artifacts), client, verifier, trace
+        )
+    if not numbers_in(answer) and _numbers_of(artifacts):
+        # Une reponse sans aucun chiffre, alors que les resultats en ont : la synthese a derive
+        # (observe : une lettre « Monsieur/Madame le Decideur » sans un seul taux).
+        if trace is not None:
+            trace.block("synthesis", "reponse_sans_chiffre", first_sentence(answer)[:200])
+        answer = client.complete(prompt + _NO_NUMBER.format(answer=answer), system=SYSTEM_PROMPT)
     claims = unsupported_claims(answer, artifacts, context)
     if not claims:
         return answer
@@ -186,6 +218,62 @@ def synthesize(
         if trace is not None:
             trace.block("synthesis", "chiffre_signale", ", ".join(claims))
         answer = answer.rstrip() + _UNVERIFIED.format(claims=", ".join(claims))
+    return answer
+
+
+# ------------------------------------------------------------- sens de la conclusion
+
+_EXPECTED = """Question posee a un decideur : {question}
+
+Resultats calcules :
+{artifacts}
+
+D'apres ces seuls resultats chiffres, la reponse a la question est-elle oui ou non ? Lis la \
+question avec soin : a « les clients avec enfants depensent-ils moins ? », s'ils depensent 406 \
+contre 1 106, la reponse est OUI. Reponds par un seul mot : OUI ou NON."""
+
+_RETRY_CONCLUSION = """
+
+Ta reponse precedente :
+{answer}
+
+Sa premiere phrase conclut a l'inverse de ce que montrent les resultats chiffres : la reponse \
+a la question est « {expected} ». Reecris la reponse en commencant par « {expected}, » suivi de \
+la conclusion avec les mots de la question (« Oui, les seniors resilient davantage : 41 % \
+contre 24 % »)."""
+
+_UNSURE_CONCLUSION = " (Sens de la conclusion a verifier au regard des chiffres ci-dessus.)"
+
+
+def _expected_answer(verifier: LLMClient, question: str, artifacts: str) -> str | None:
+    """« oui » ou « non » selon le second modele, lu sur les seuls chiffres ; None s'il hesite."""
+    reply = verifier.complete(_EXPECTED.format(question=question, artifacts=artifacts))
+    first = re.findall(r"[a-z]+", words(reply))[:1]
+    return first[0] if first and first[0] in ("oui", "non") else None
+
+
+def _check_conclusion(
+    answer: str,
+    prompt: str,
+    question: str,
+    artifacts: str,
+    client: LLMClient,
+    verifier: LLMClient,
+    trace: RunTrace | None,
+) -> str:
+    """Compare le sens de la premiere phrase (regles deterministes, `polarity.py`) a la
+    reponse que donnent les chiffres selon un second modele."""
+    expected = _expected_answer(verifier, question, artifacts)
+    if expected is None or polarity(answer) == expected:
+        return answer
+    if trace is not None:
+        trace.block("synthesis", "conclusion_contredite", first_sentence(answer)[:200])
+    retry = prompt + _RETRY_CONCLUSION.format(answer=answer, expected=expected.capitalize())
+    answer = client.complete(retry, system=SYSTEM_PROMPT)
+    if polarity(answer) != expected:
+        if trace is not None:
+            trace.block("synthesis", "conclusion_signalee", first_sentence(answer)[:200])
+        answer = answer.rstrip() + _UNSURE_CONCLUSION
     return answer
 
 

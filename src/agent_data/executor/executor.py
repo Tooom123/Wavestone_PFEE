@@ -10,6 +10,7 @@ d'artefacts : c'est la frontiere entre l'etage 1 et l'etage 2.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from agent_data.llm import LLMClient, get_client
@@ -125,6 +126,11 @@ def build_prompt(
             else ""
         )
         + ")"
+        + (
+            f" — separateur '{sep}' : pd.read_csv('{d.container_path}', sep='{sep}')"
+            if d.name in sizes and (sep := sizes[d.name].separator) != ","
+            else ""
+        )
         for d in datasets
     )
     large = [d for d in datasets if d.name in sizes and sizes[d.name].size_mb >= LARGE_FILE_MB]
@@ -156,7 +162,7 @@ def build_prompt(
             problem = "\n".join(critique.issues) + (
                 f"\nCorrection attendue : {critique.suggestion}" if critique.suggestion else ""
             )
-        hint = error_hint(previous_error)
+        hint = error_hint(previous_error, previous_code)
         if hint:
             problem += f"\nIndice : {hint}"
         sections.append(
@@ -189,6 +195,17 @@ _HINTS = (
         "`pd.to_numeric(df['Col'], errors='coerce')`.",
     ),
     (
+        ("unterminated string literal",),
+        "erreur de syntaxe : un nom de colonne contient sans doute une apostrophe "
+        "(« Gare d'arrivée ») et coupe la chaine. Ecris-le entre guillemets doubles : "
+        'df["Gare d\'arrivée"].',
+    ),
+    (
+        ("can only use .dt accessor",),
+        "la colonne de dates est encore du texte (« 2018-01 ») : convertis-la d'abord avec "
+        "`pd.to_datetime(df['Date'])` avant `.dt.year`, ou prends l'annee avec `.str[:4]`.",
+    ),
+    (
         ("is out of bounds for axis 0 with size 0", "can only convert an array of size 1"),
         "la selection est vide : la ligne cherchee n'existe pas, ou plus, dans le tableau (un "
         "`dropna`, un filtre ou un `pct_change` precedent l'a peut-etre retiree). Lis la valeur "
@@ -198,10 +215,21 @@ _HINTS = (
 )
 
 
-def error_hint(error: str | None) -> str:
-    """Un indice de correction deterministe pour une erreur d'execution connue, sinon ''."""
+def error_hint(error: str | None, code: str = "") -> str:
+    """Un indice de correction deterministe pour une erreur d'execution connue, sinon ''.
+
+    Le code precedent precise l'indice : une selection vide apres un `dropna` sur le tableau
+    d'un `pct_change` vient presque toujours de la premiere annee, retiree puis cherchee.
+    """
     text = (error or "").lower()
-    return next((hint for keys, hint in _HINTS if any(k in text for k in keys)), "")
+    hint = next((hint for keys, hint in _HINTS if any(k in text for k in keys)), "")
+    if hint.startswith("la selection est vide") and "dropna" in code and "pct_change" in code:
+        hint += (
+            " Ici, `dropna()` apres `pct_change()` supprime la premiere annee (sa variation est "
+            "vide) : la ligne de cette annee n'existe plus. Lis les montants AVANT le `dropna`, "
+            "ou ne fais pas de `dropna` sur le tableau des montants."
+        )
+    return hint
 
 
 def generate_code(
@@ -226,4 +254,23 @@ def generate_code(
         previous_error=previous_error,
         reference=reference,
     )
-    return extract_python(client.complete(prompt, system=SYSTEM_PROMPT))
+    return ensure_imports(extract_python(client.complete(prompt, system=SYSTEM_PROMPT)))
+
+
+#: Alias d'usage : `pd.` sans `import pandas as pd` est l'oubli le plus frequent du generateur
+#: (observe sur les CSV a `;` : il recopie `pd.read_csv(..., sep=';')` de la consigne).
+_ALIASES = {"pd": "import pandas as pd", "np": "import numpy as np"}
+
+
+def ensure_imports(code: str) -> str:
+    """Ajoute en tete les imports d'alias utilises mais jamais importes.
+
+    Un oubli d'import coute un essai complet de la boucle (execution, critique, correction)
+    pour une erreur qu'une regle fixe corrige sans risque.
+    """
+    missing = [
+        line
+        for alias, line in _ALIASES.items()
+        if re.search(rf"\b{alias}\.", code) and not re.search(rf"\bas {alias}\b", code)
+    ]
+    return "\n".join([*missing, code]) if missing else code

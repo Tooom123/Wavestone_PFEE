@@ -11,19 +11,35 @@ l'inverse de ses propres chiffres.
 |---|---|---|
 | Planificateur | `hors_perimetre` | Avant tout calcul, le planificateur vérifie que les données couvrent la question (une colonne, une période). Sinon : arrêt, réponse fixe qui dit ce qui manque, sans LLM ni chiffre. |
 | Planificateur | `colonnes_inventees` | Les colonnes absentes du profil sont retirées du plan avant de générer du code. |
+| Planificateur | — | Une question de qualité des données (doublons, manquants, inconnus) refusée est reposée une fois, avec une consigne réservée à ce cas : le profil ne montre pas les doublons, le code les calcule. Un champ `null` dans la réponse du modèle ne fait plus échouer le run. |
 | Générateur de code | `code_en_erreur` | Le code qui échoue repart vers le générateur avec l'erreur, expurgée des valeurs de données. Pour une erreur connue, un indice déterministe dit en clair ce que l'expurgation masque : une colonne texte (Yes/No) dans un calcul numérique faisait échouer `cmp_seniors` cinq fois de suite ; avec l'indice, il passe au 2e essai (3 runs sur 3). Second indice, « sélection vide » : `tmp_ca_annuel` retire 2009 par un `dropna` puis l'y cherche ; l'indice ne le corrige qu'une fois sur trois, le générateur alterne `.item()` et `.values[0]` sans toucher au `dropna`. |
+| Générateur de code | — | Les imports oubliés (`pd.`, `np.` sans `import`) sont ajoutés avant exécution : observé sur chaque CSV à `;`, l'oubli coûtait un essai complet. Indices supplémentaires pour les en-têtes français : apostrophe dans un nom de colonne (`'Gare d'arrivée'` coupe la chaîne), mois en texte (`2018-01`) traité comme une date. |
 | Sandbox | `delai_depasse` | Le code est tué au-delà de `SANDBOX_TIMEOUT_SECONDS`. |
 | Critique | `resultat_rejete`, `replanification` | Le résultat est rejeté s'il ne répond pas au plan ; la critique peut demander un nouveau plan. |
 | Boucle | `plafond_iterations` | Au bout de `MAX_ITERATIONS` essais, le meilleur résultat obtenu est rendu. |
 | Humain | `plan_refuse` | Le plan peut être refusé avant toute exécution. |
 | Synthèse | `constat_contredit` | Un constat rédigé par le code qui cite, pour des groupes présents dans une table, des chiffres absents de cette table est écarté avant la synthèse : les tables calculées font foi. |
 | Synthèse | `chiffre_non_etaye`, `chiffre_signale` | La réponse est relue avec les règles de la métrique de fidélité du golden dataset. Un chiffre ou une année absents des résultats entraîne une réécriture ; s'il persiste, il est signalé dans la réponse « à vérifier ». |
+| Synthèse | `conclusion_contredite`, `conclusion_signalee` | Question fermée (oui/non) : le critique (`qwen2.5-coder:14b`) répond à la question d'après les seuls chiffres, et le sens de la première phrase est lu par des règles fixes (`polarity.py`). S'ils divergent, réécriture qui commence par le bon « Oui » ou « Non » ; si le désaccord persiste, la réponse le signale. |
+| Synthèse | `reponse_sans_chiffre` | Une réponse qui ne cite aucun chiffre alors que les résultats en contiennent est réécrite une fois (observé : une lettre « Monsieur/Madame le Décideur » sans un seul taux). |
+| Profilage | — | Le séparateur des CSV est détecté (`;` des exports français) et donné au générateur de code. Sans cela, un export européen était lu comme une seule colonne. Une colonne texte aux valeurs très répétées (60 gares sur 13 000 lignes) est traitée comme une catégorie : ses modalités apparaissent dans le profil, et le générateur filtre sur « PARIS MONTPARNASSE » tel qu'il est écrit. |
 
-S'y ajoutent deux consignes de cohérence, issues des erreurs observées :
+**Pourquoi le contrôle du sens de la conclusion.** La synthèse (`gemma4:e4b`) ouvrait parfois
+par un « Non » à contresens : « Non, les seniors ne résilient pas davantage », chiffres justes à
+l'appui (41,68 % contre 23,65 %). Sur 18 synthèses rejouées des six questions fermées : 15
+justes sans contrôle, **18 avec**. Demander au second modèle si la phrase « va dans le sens des
+chiffres » ne suffisait pas (il laissait passer la double négation de `cmp_enfants`) ; lui faire
+répondre à la question d'après les chiffres, puis comparer à une lecture déterministe de la
+phrase, si. Coût : un appel du critique par question fermée, et un échange des deux modèles en
+mémoire GPU (environ 15 à 30 s sur 12 Go).
+
+S'y ajoutent trois consignes de rédaction, issues des erreurs observées :
 - le planificateur prévoit, pour toute comparaison de groupes, une étape qui calcule l'indicateur
   de chaque groupe (taux, moyenne), pas seulement un test ou un coefficient ;
 - la synthèse cite la valeur de chaque groupe avant de conclure, et sa conclusion va dans le
-  sens de ces valeurs.
+  sens de ces valeurs ;
+- la synthèse recopie les chiffres sans les arrondir au-delà d'une décimale (« 42 % » pour
+  41,68 %, ou « 1 100 » pour 1 106, faisaient échouer des réponses justes).
 
 **Pourquoi un contrôle de fidélité déterministe.** Sur `cmp_contrat`, le code a produit une
 table juste (42,7 % de résiliation pour les contrats mensuels) et, à côté, un constat faux

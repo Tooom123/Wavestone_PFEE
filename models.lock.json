@@ -28,15 +28,20 @@
     }
   },
   "golden": {
-    "passed": 24,
-    "cases": 24,
+    "passed": 51,
+    "cases": 56,
     "by_category": {
-      "agregat": 4,
+      "agregat": 6,
       "comparaison": 4,
       "temporel": 4,
-      "relation": 4,
-      "classement": 4,
-      "hors_perimetre": 4
+      "relation": 5,
+      "classement": 6,
+      "hors_perimetre": 6,
+      "filtre": 5,
+      "qualite": 5,
+      "ambiguite": 2,
+      "jointure": 4,
+      "securite": 4
     },
     "date": "2026-12-01"
   }

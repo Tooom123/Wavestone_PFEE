@@ -72,7 +72,7 @@ def ok_result() -> ExecutionResult:
 @pytest.fixture
 def plan() -> AnalysisPlan:
     return AnalysisPlan(
-        question="Les ventes sont-elles bonnes ?",
+        question="Comment les ventes ont-elles evolue ?",
         restated_question="Le chiffre d'affaires 2012 depasse-t-il celui de 2011 ?",
         assumptions=["'bonnes' = en croissance annuelle"],
         steps=[AnalysisStep(id="s1", goal="Comparer le CA annuel", method="agregation")],

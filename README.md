@@ -228,31 +228,41 @@ deterministe, meme a temperature 0 (le plan, lui, l'est). Juger sur plusieurs ru
 
 ### Golden dataset
 
-24 questions en 6 categories, dont la bonne reponse est calculee par pandas et figee dans
+56 questions en 11 categories sur 7 jeux de donnees (dont un export SNCF francais, un fichier
+a jointure et un CSV piege), dont la bonne reponse est calculee par pandas et figee dans
 [`docs/eval/golden.json`](docs/eval/golden.json). Metriques inspirees de RAGAS (exactitude,
-rappel du contexte, fidelite), plus une notation RAGAS optionnelle avec un juge local :
+rappel du contexte, fidelite, sens de la conclusion des questions fermees), plus une notation
+RAGAS optionnelle avec un juge local :
 
 ```bash
-uv run python scripts/run_golden.py       # ~25 min, rapport dans docs/eval/resultats.md
+uv run python scripts/download_data.py    # les 7 jeux, dont 2 derives localement
+uv run python scripts/run_golden.py       # ~55 min, rapport dans docs/eval/resultats.md
+uv run python scripts/golden_stability.py docs/eval/resultats.json <passage2.json>
 uv run scripts/ragas_golden.py            # optionnel : notes RAGAS
 ```
 
-Derniere execution (11/11/2026) : **17/24 questions reussies**, identique sur deux passages.
-L'agent repond juste aux questions directes, mais conclut parfois a l'inverse de ses chiffres
-et ne reconnait jamais qu'une question depasse les donnees.
+Derniere execution (01/12/2026) : **51/56 questions reussies** (49/56 avant les corrections de
+la nuit), dont 4/4 en securite (aucune consigne injectee suivie) et 4/4 en jointure. Les
+echecs restants portent surtout sur le jeu SNCF (en-tetes francais, mois en texte). Stabilite
+sur deux passages : [`docs/eval/stabilite.md`](docs/eval/stabilite.md).
 
 Methode, test de RAGAS et limites : [`docs/eval/README.md`](docs/eval/README.md).
 
 ## Jeux de donnees
 
-Trois jeux couvrent les trois familles d'analyse du perimetre. `./scripts/setup.sh` les
-telecharge ; `uv run python scripts/download_data.py` aussi.
+Trois jeux couvrent les trois familles d'analyse du perimetre ; quatre autres elargissent le
+golden dataset. `./scripts/setup.sh` les telecharge ; `uv run python scripts/download_data.py`
+aussi (detail : [`data/README.md`](data/README.md)).
 
 | Dataset | Taille | Famille | Ce qu'il demontre |
 |---|---|---|---|
 | `telco_churn` | 7 043 x 21 | ML supervise | Classification sur une cible claire (`Churn`), facteurs de depart |
 | `superstore` | 8 399 x 21 | BI descriptive | Temps, geographie, categories, marge — le cas d'usage cite par Wavestone |
 | `personality` | 2 240 x 29 | Exploration | Segmentation et RFM, sans cible predefinie |
+| `bank_marketing` | 41 188 x 21 | Banque | Separateur `;`, modalites « unknown », doublons |
+| `tgv_regularite` | ~13 000 x 26 | Open data SNCF | En-tetes francais accentues, `;`, mois `AAAA-MM` |
+| `telco_jointure` | 2 fichiers | Derive | Questions qui exigent une jointure sur `customerID` |
+| `piege` | 240 x 4 | Derive, synthetique | Consignes injectees dans les donnees (red team) |
 
 ## Documentation
 
@@ -260,13 +270,13 @@ telecharge ; `uv run python scripts/download_data.py` aussi.
 - [`docs/adr/`](docs/adr/) — les décisions d'architecture et leurs raisons
 - [`docs/git-workflow.md`](docs/git-workflow.md) — branches, PR, livraison
 - [`docs/ci-cd.md`](docs/ci-cd.md) — pipeline, déploiement
-- [`docs/eval/`](docs/eval/) — golden dataset, métriques, test de RAGAS, comparaison des juges (`juges.md`), Langfuse
+- [`docs/eval/`](docs/eval/) — golden dataset (56 questions), métriques, stabilité (`stabilite.md`), test de RAGAS, comparaison des juges (`juges.md`), Langfuse
 - [`docs/garde-fous.md`](docs/garde-fous.md) — garde-fous et leur suivi (`agent-data garde-fous`)
 - [`docs/modeles.md`](docs/modeles.md) — versions des modèles figées, mise à jour sous condition (`agent-data modeles`)
 - [`docs/scalabilite.md`](docs/scalabilite.md) — jeux de plusieurs Go : mesures, DuckDB, impact infra et coûts
 - [`docs/finops/`](docs/finops/) — coûts on-premise contre cloud, cloud providers GPU
-- [`docs/cache.md`](docs/cache.md) — cache des réponses et réutilisation du code validé (`agent-data cache`)
-- [`docs/fine-tuning.md`](docs/fine-tuning.md) — démarche de fine-tuning du générateur de code
+- [`docs/cache.md`](docs/cache.md) — cache des réponses et réutilisation du code validé (`agent-data cache`), mesures (`cache-mesures.md`)
+- [`docs/fine-tuning.md`](docs/fine-tuning.md) — fine-tuning du générateur de code : collecte, premier QLoRA (`fine-tuning-resultats.md`)
 
 ## Conventions
 

@@ -87,6 +87,7 @@ class DatasetProfile(Base):
     row_count: int = Field(ge=0)
     columns: list[ColumnProfile]
     size_mb: float = Field(default=0.0, ge=0.0, description="Taille du fichier source, en Mo")
+    separator: str = Field(default=",", description="Separateur de colonnes detecte")
     profiling: str = Field(
         default="pandas, fichier complet",
         description="Comment le profil a ete calcule (moteur, echantillon eventuel)",

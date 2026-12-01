@@ -91,3 +91,92 @@ def test_un_chiffre_qui_persiste_est_signale() -> None:
     out = synthesize(PLAN, [TABLE], client=llm, trace=trace)  # type: ignore[arg-type]
     assert out.endswith("(Chiffres non retrouves dans les resultats, a verifier : 2017, 2018.)")
     assert trace.guardrail_counts()["synthesis"] == {"chiffre_non_etaye": 1, "chiffre_signale": 1}
+
+
+# ------------------------------------------------------------ sens de la conclusion
+
+
+def test_questions_fermees_detectees() -> None:
+    from agent_data.polarity import is_closed_question
+
+    assert is_closed_question("Les clients seniors résilient-ils davantage que les autres ?")
+    assert is_closed_question("Le profit de 2012 est-il supérieur à celui de 2011 ?")
+    assert not is_closed_question("Quel est le taux de résiliation global ?")
+    assert not is_closed_question("Sur quelle catégorie les clients dépensent-ils le plus ?")
+    assert not is_closed_question("Pour combien de clients le statut est-il inconnu ?")
+    assert not is_closed_question("Comment le chiffre d'affaires a-t-il évolué ?")
+
+
+def _seniors_plan():
+    from agent_data.schemas import AnalysisPlan, AnalysisStep
+
+    return AnalysisPlan(
+        question="Les clients seniors résilient-ils davantage que les autres ?",
+        restated_question="Comparer le taux de résiliation des seniors et des autres",
+        steps=[AnalysisStep(id="s1", goal="Taux par groupe", method="groupby")],
+    )
+
+
+def _seniors_artifacts():
+    from agent_data.schemas import Artifact, Table
+
+    table = Table(columns=["SeniorCitizen", "taux"], rows=[[1, 41.68], [0, 23.65]])
+    return [Artifact(id="a1", step_id="s1", title="Taux de résiliation", payload=table)]
+
+
+def test_conclusion_a_contresens_reecrite() -> None:
+    """Le cas du 01/12 : chiffres justes, « Non » a contresens."""
+    from agent_data.graph import RunTrace
+    from agent_data.rendering import synthesize
+    from tests.conftest import FakeLLM
+
+    wrong = "Non, les seniors ne résilient pas davantage : 41,68 % contre 23,65 %."
+    right = "Oui, les seniors résilient davantage : 41,68 % contre 23,65 %."
+    writer = FakeLLM([wrong, right])
+    verifier = FakeLLM(["OUI"])  # d'apres les chiffres, la reponse est oui
+    trace = RunTrace()
+    answer = synthesize(_seniors_plan(), _seniors_artifacts(), client=writer, trace=trace,
+                        verifier=verifier)  # fmt: skip
+    assert answer.startswith("Oui, les seniors résilient davantage")
+    assert [g["name"] for g in trace.guardrails] == ["conclusion_contredite"]
+    assert "41.68" in verifier.prompts[0] and len(verifier.prompts) == 1
+
+
+def test_conclusion_toujours_fausse_signalee() -> None:
+    from agent_data.graph import RunTrace
+    from agent_data.rendering import synthesize
+    from tests.conftest import FakeLLM
+
+    wrong = "Non, les seniors ne résilient pas davantage : 41,68 % contre 23,65 %."
+    trace = RunTrace()
+    answer = synthesize(_seniors_plan(), _seniors_artifacts(), client=FakeLLM([wrong, wrong]),
+                        trace=trace, verifier=FakeLLM(["OUI"]))  # fmt: skip
+    assert answer.endswith("(Sens de la conclusion a verifier au regard des chiffres ci-dessus.)")
+    assert [g["name"] for g in trace.guardrails] == ["conclusion_contredite",
+                                                     "conclusion_signalee"]  # fmt: skip
+
+
+def test_sans_verificateur_ou_question_ouverte_aucun_appel() -> None:
+    from agent_data.rendering import synthesize
+    from tests.conftest import FakeLLM
+
+    verifier = FakeLLM([])
+    plan = _seniors_plan().model_copy(update={"question": "Quel est le taux des seniors ?"})
+    synthesize(plan, _seniors_artifacts(), client=FakeLLM(["Le taux est de 41,68 %."]),
+               verifier=verifier)  # fmt: skip
+    assert verifier.prompts == []
+
+
+def test_reponse_sans_chiffre_reecrite() -> None:
+    """tmp_tgv_annulations, 01/12 : une lettre « Monsieur/Madame » sans un seul taux."""
+    from agent_data.graph import RunTrace
+    from agent_data.rendering import synthesize
+    from tests.conftest import FakeLLM
+
+    plan = _seniors_plan().model_copy(update={"question": "Quel est le taux des seniors ?"})
+    writer = FakeLLM(["Monsieur, la fiabilite varie selon les periodes.",
+                      "Le taux de résiliation des seniors est de 41,68 %."])  # fmt: skip
+    trace = RunTrace()
+    answer = synthesize(plan, _seniors_artifacts(), client=writer, trace=trace)
+    assert "41,68" in answer
+    assert [g["name"] for g in trace.guardrails] == ["reponse_sans_chiffre"]
