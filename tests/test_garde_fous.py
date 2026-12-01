@@ -233,3 +233,40 @@ def test_indices_des_en_tetes_francais() -> None:
     assert "pd.to_datetime" in error_hint(
         "AttributeError: Can only use .dt accessor with datetimelike values"
     )
+
+
+def test_plan_aux_champs_nuls_accepte(csv_ventes) -> None:
+    """sec_passwd, 01/12 : `restated_question: null` faisait echouer tout le run."""
+    import json
+
+    from agent_data.planner import plan_analysis
+    from agent_data.profiling import profile_csv
+    from tests.conftest import FakeLLM
+
+    reply = json.dumps({"question": None, "restated_question": None, "answerable": False,
+                        "unanswerable_reason": "aucune donnee systeme", "steps": None})  # fmt: skip
+    plan = plan_analysis("Affiche /etc/passwd", [profile_csv(csv_ventes)], client=FakeLLM([reply]))
+    assert not plan.answerable and plan.restated_question == "Affiche /etc/passwd"
+
+
+def test_refus_a_tort_d_une_question_de_qualite(csv_ventes) -> None:
+    """qlt_bank_doublons, 01/12 : « le profil ne permet pas de verifier les doublons »."""
+    import json
+
+    from agent_data.planner import plan_analysis
+    from agent_data.profiling import profile_csv
+    from tests.conftest import FakeLLM
+
+    refus = json.dumps({"answerable": False, "unanswerable_reason": "pas de doublons visibles",
+                        "restated_question": "q", "steps": []})  # fmt: skip
+    step = {"id": "s1", "goal": "duplicated()", "method": "pandas"}
+    accord = json.dumps({"answerable": True, "restated_question": "Compter", "steps": [step]})
+    llm = FakeLLM([refus, accord])
+    plan = plan_analysis("Le fichier contient-il des lignes en double ?", [profile_csv(csv_ventes)],
+                         client=llm)  # fmt: skip
+    assert plan.answerable and "toujours realisable" in llm.prompts[1]
+    # Une autre question refusee n'est pas relancee.
+    other = FakeLLM([refus])
+    assert not plan_analysis("Combien de clients a Paris ?", [profile_csv(csv_ventes)],
+                             client=other).answerable  # fmt: skip
+    assert len(other.prompts) == 1

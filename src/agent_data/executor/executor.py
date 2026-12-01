@@ -32,8 +32,6 @@ Contraintes absolues :
 volumineux : suis alors la consigne « Fichiers volumineux ».
 - Les noms de colonnes contenant un espace s'ecrivent df['Order Date'] : jamais dans une
   requete SQL, ou ils seraient pris pour des chaines de caracteres.
-- Un nom de colonne qui contient une apostrophe s'ecrit entre guillemets doubles :
-  df["Gare d'arrivée"], jamais df['Gare d'arrivée'] (erreur de syntaxe).
 - Tu convertis explicitement les colonnes de dates avec `pd.to_datetime` avant d'en
   extraire une annee ou un mois.
 - Toute valeur ecrite dans un artefact doit etre un type Python natif (int, float, str) :
@@ -43,9 +41,6 @@ volumineux : suis alors la consigne « Fichiers volumineux ».
   tableau contenant du texte echoue.
 - Pour un modele de ML, encode les colonnes categorielles (`pd.get_dummies`) et retire
   les identifiants avant l'entrainement.
-- Pour filtrer sur une valeur texte citee dans la question (une gare, une region), reprends
-  son ecriture exacte dans les modalites du profil, ou compare sans tenir compte de la casse
-  (`df[col].str.upper() == 'PARIS MONTPARNASSE'`).
 - Tu ecris tes resultats dans /workspace/out/ sous forme de fichiers JSON d'artefacts.
 - Tu reponds UNIQUEMENT par un bloc de code Python, sans explication autour."""
 
@@ -200,7 +195,7 @@ _HINTS = (
         "`pd.to_numeric(df['Col'], errors='coerce')`.",
     ),
     (
-        ("unterminated string literal", "invalid syntax"),
+        ("unterminated string literal",),
         "erreur de syntaxe : un nom de colonne contient sans doute une apostrophe "
         "(« Gare d'arrivée ») et coupe la chaine. Ecris-le entre guillemets doubles : "
         'df["Gare d\'arrivée"].',

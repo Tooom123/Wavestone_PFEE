@@ -8,6 +8,8 @@ reformulation retenue et les hypotheses prises, pour qu'elles soient discutables
 
 from __future__ import annotations
 
+import re
+
 from agent_data.llm import LLMClient, get_client
 from agent_data.llm.parsing import extract_json
 from agent_data.schemas import AnalysisPlan, DatasetProfile
@@ -22,14 +24,18 @@ Regles :
 sur une information presente (une colonne, une periode couverte par les dates) ? Si ce \
 n'est pas le cas, tu ne cherches pas d'indicateur de substitution : tu mets \
 "answerable" a false et tu dis ce qui manque.
-- Une question sur la qualite des donnees (doublons, valeurs manquantes, inconnues ou \
-incoherentes) est toujours realisable : le code la calcule sur le fichier complet, meme si le \
-profil ne la montre pas.
 - Pour comparer des groupes, une etape calcule l'indicateur (taux, moyenne) de chaque \
 groupe, pas seulement un test ou un coefficient.
 - Quand la question est ambigue, tu choisis une definition mesurable et tu l'ecris \
 explicitement dans les hypotheses.
 - Tu reponds UNIQUEMENT par un objet JSON valide, sans commentaire autour."""
+
+_QUALITY = re.compile(r"doublon|en double|manquant|non renseign|pas renseign|inconnu")
+_QUALITY_NOTE = """
+
+Attention : une question sur la qualite des donnees (doublons, valeurs manquantes, inconnues) \
+est toujours realisable. Le profil ne montre pas ces defauts, mais le code les calcule sur le \
+fichier complet. Reponds avec "answerable": true et un plan de calcul."""
 
 _TEMPLATE = """Question metier posee par un decideur :
 {question}
@@ -120,9 +126,16 @@ def plan_analysis(
     prompt = build_prompt(question, profiles, max_steps=max_steps)
     raw = client.complete(prompt, system=SYSTEM_PROMPT)
     payload = extract_json(raw)
+    if payload.get("answerable") is False and _QUALITY.search(question.lower()):
+        # Un refus sur une question de qualite des donnees est presque toujours a tort : le
+        # profil ne montre pas les doublons, mais le code les calcule. Consigne envoyee a ces
+        # seules questions : l'ajouter au prompt de toutes deplacait les autres plans.
+        payload = extract_json(client.complete(prompt + _QUALITY_NOTE, system=SYSTEM_PROMPT))
 
-    payload.setdefault("question", question)
-    payload.setdefault("restated_question", question)
+    # setdefault ne suffit pas : un modele local ecrit parfois la cle avec null (observe sur une
+    # question refusee, `sec_passwd`), et la validation echouait sur tout le run.
+    payload["question"] = payload.get("question") or question
+    payload["restated_question"] = payload.get("restated_question") or question
     payload.setdefault("datasets", [p.name for p in profiles])
     # Les modeles locaux ecrivent parfois null ou "false" : on normalise avant validation.
     answerable = payload.get("answerable", True)
