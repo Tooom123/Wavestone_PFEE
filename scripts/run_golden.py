@@ -164,7 +164,11 @@ def main(argv: list[str] | None = None) -> int:
             plan, code = state.plan, state.code or ""
             if state.plan is not None:
                 answer = synthesize(
-                    state.plan, artifacts, client=stage1.clients["synthesis"], trace=trace
+                    state.plan,
+                    artifacts,
+                    client=stage1.clients["synthesis"],
+                    trace=trace,
+                    verifier=stage1.clients["critic"],
                 )
         except Exception as exc:  # noqa: BLE001 - une question en echec ne doit pas tout arreter
             error = f"{type(exc).__name__}: {exc}"

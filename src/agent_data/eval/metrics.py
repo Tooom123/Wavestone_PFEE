@@ -33,6 +33,7 @@ from agent_data.numbers import (  # noqa: F401 - reexportes pour l'evaluation
     results_only,
     supported,
 )
+from agent_data.polarity import first_sentence, is_explicit, polarity
 from agent_data.schemas import Artifact
 
 # --------------------------------------------------------------------------- texte
@@ -100,38 +101,11 @@ def abstains(text: str) -> bool:
     return any(words(marker) in haystack for marker in ABSTAIN_MARKERS)
 
 
-# Une negation dans une relative (« les clients qui n'ont pas d'enfants ») ne nie pas la
-# conclusion : seuls les « ne ... pas » qui ne suivent pas un pronom relatif comptent.
-_NEGATION = re.compile(
-    r" (?<!qui )(?<!qu )(?<!sans )(ne|n) (?:\w+ ){0,3}?(pas|jamais|aucun|aucune|guere|nullement) "
-)
-_SENTENCE_END = re.compile(r"(?<!\d)[.!?](?!\d)|\n")
-
-
-def first_sentence(text: str) -> str:
-    stripped = text.strip()
-    return _SENTENCE_END.split(stripped, maxsplit=1)[0] if stripped else ""
-
-
-def polarity(text: str) -> str:
-    """« oui » ou « non » : le sens de la premiere phrase d'une reponse a une question fermee.
-
-    Un « Oui »/« Non » initial fait foi ; sinon, une negation (« n'est pas superieur ») vaut
-    non, et une affirmation (« les seniors resilient davantage ») vaut oui.
-    """
-    head = words(first_sentence(text))
-    if head.startswith(" oui "):
-        return "oui"
-    if head.startswith(" non "):
-        return "non"
-    return "non" if _NEGATION.search(head) else "oui"
-
-
 def verdict_matches(fact: Fact, text: str) -> bool:
+    """La conclusion va-t-elle dans le sens attendu ? Regles : `agent_data/polarity.py`."""
     head = words(first_sentence(text))
-    explicit = head.startswith((" oui ", " non ")) or _NEGATION.search(head)
     # Une tournure affirmative qui donne le sens attendu (« le profit est inferieur »).
-    if not explicit and any(words(alias) in head for alias in fact.aliases):
+    if not is_explicit(text) and any(words(alias) in head for alias in fact.aliases):
         return True
     return polarity(text) == fact.value
 
