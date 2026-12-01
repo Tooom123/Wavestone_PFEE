@@ -47,7 +47,8 @@ Ta reponse precedente :
 {answer}
 
 Elle cite des chiffres ou des annees absents des resultats : {claims}. Reecris-la en ne citant \
-que des chiffres et des annees qui figurent dans les resultats ci-dessus."""
+que des chiffres et des annees qui figurent dans les resultats ci-dessus, recopies tels quels \
+(arrondis au plus a l'unite ou a la decimale, jamais a la dizaine, a la centaine ou au millier)."""
 
 _UNVERIFIED = " (Chiffres non retrouves dans les resultats, a verifier : {claims}.)"
 

@@ -38,6 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 JEU = ROOT / ".agent_data/juges/jeu.json"
 DATASET = "agent-data-golden-juges"
+LOCAL = "http://localhost:3100"
 ALERT = 0.5  # note < seuil : reponse jugee fausse
 
 PROMPT = """Tu evalues la reponse d'un agent d'analyse de donnees a un decideur.
@@ -55,15 +56,19 @@ Reponds uniquement en JSON :
 {{"concordance": <0..1>, "fidelite": <0..1>, "raison": "<une phrase>"}}"""
 
 
-def _env(root: Path) -> None:
-    """Charge les clefs Langfuse de .env si elles ne sont pas deja dans l'environnement."""
-    path = root / ".env"
+def _local_keys(root: Path) -> None:
+    """Clefs de l'instance locale (docker/langfuse/.env, ecrit par langfuse_local.sh).
+
+    On ne lit pas le .env du projet : il peut pointer vers Langfuse Cloud, et ce script ne doit
+    rien envoyer hors du poste.
+    """
+    path = root / "docker/langfuse/.env"
     if not path.exists():
-        return
-    for line in path.read_text().splitlines():
-        key, _, value = line.partition("=")
-        if key.startswith("LANGFUSE_") and value and key not in os.environ:
-            os.environ[key] = value.strip()
+        raise SystemExit("Instance locale absente : ./scripts/langfuse_local.sh up")
+    conf = dict(line.split("=", 1) for line in path.read_text().splitlines() if "=" in line)
+    os.environ["LANGFUSE_PUBLIC_KEY"] = conf["LANGFUSE_INIT_PROJECT_PUBLIC_KEY"].strip()
+    os.environ["LANGFUSE_SECRET_KEY"] = conf["LANGFUSE_INIT_PROJECT_SECRET_KEY"].strip()
+    os.environ["LANGFUSE_HOST"] = os.environ["LANGFUSE_BASE_URL"] = LOCAL
 
 
 def main() -> int:
@@ -74,9 +79,7 @@ def main() -> int:
         "--base-url", default=os.environ.get("LLM_BASE_URL", "http://localhost:11434")
     )
     args = parser.parse_args()
-    _env(ROOT)
-    os.environ.setdefault("LANGFUSE_HOST", "http://localhost:3100")
-    os.environ.setdefault("LANGFUSE_BASE_URL", os.environ["LANGFUSE_HOST"])
+    _local_keys(ROOT)
 
     from langchain_core.output_parsers import JsonOutputParser
     from langchain_core.prompts import ChatPromptTemplate
@@ -86,7 +89,7 @@ def main() -> int:
 
     langfuse = get_client()
     if not langfuse.auth_check():
-        raise SystemExit("Langfuse injoignable : scripts/langfuse_local.sh up, clefs dans .env")
+        raise SystemExit("Langfuse local injoignable : ./scripts/langfuse_local.sh up")
 
     chain = (
         ChatPromptTemplate.from_template(PROMPT)
