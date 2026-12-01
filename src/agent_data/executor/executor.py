@@ -188,6 +188,13 @@ _HINTS = (
         "colonne Yes/No, `(df['Col'] == 'Yes').astype(int)` ; pour des nombres stockes en texte, "
         "`pd.to_numeric(df['Col'], errors='coerce')`.",
     ),
+    (
+        ("is out of bounds for axis 0 with size 0", "can only convert an array of size 1"),
+        "la selection est vide : la ligne cherchee n'existe pas, ou plus, dans le tableau (un "
+        "`dropna`, un filtre ou un `pct_change` precedent l'a peut-etre retiree). Lis la valeur "
+        "avant de modifier le tableau, ou dans le tableau d'origine, et verifie qu'une selection "
+        "n'est pas vide avant `.values[0]` ou `.item()`.",
+    ),
 )
 
 

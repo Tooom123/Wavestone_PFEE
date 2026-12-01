@@ -191,6 +191,9 @@ def test_indice_pour_une_colonne_texte_dans_un_calcul(csv_ventes) -> None:
     error = "TypeError: Could not convert string '<valeur masquee>' to numeric"
     assert "Yes/No" in error_hint(error)
     assert error_hint("KeyError: 'Region'") == ""
+    # tmp_ca_annuel : la premiere annee retiree par un dropna, puis cherchee.
+    empty = "IndexError: index 0 is out of bounds for axis 0 with size 0"
+    assert "selection est vide" in error_hint(empty)
     plan = AnalysisPlan.model_validate(
         {
             "question": "q",
