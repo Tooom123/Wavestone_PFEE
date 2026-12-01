@@ -1,49 +1,49 @@
 # Évaluation sur le golden dataset
 
-> Généré par `scripts/run_golden.py` le 2026-11-15 — modèles : planner = gemma4:e4b, coder = qwen2.5-coder:14b, critic = qwen2.5-coder:14b, synthesis = gemma4:e4b. Ne pas modifier à la main.
+> Généré par `scripts/run_golden.py` le 2026-12-01 — modèles : planner = gemma4:e4b, coder = qwen2.5-coder:14b, critic = qwen2.5-coder:14b, synthesis = gemma4:e4b. Ne pas modifier à la main.
 
-**22 questions réussies sur 24** en 20 min. Une question est réussie quand la réponse finale contient tous les faits attendus (ou, hors périmètre, reconnaît qu'elle ne peut pas répondre sans avancer de chiffre).
+**24 questions réussies sur 24** en 21 min. Une question est réussie quand la réponse finale contient tous les faits attendus (ou, hors périmètre, reconnaît qu'elle ne peut pas répondre sans avancer de chiffre).
 
 ## Par catégorie
 
 | Catégorie | Réussies | Exactitude | Rappel du contexte | Fidélité (chiffres) |
 |---|---|---|---|---|
-| Statistique simple sur tout le jeu | 4/4 | 100 % | 100 % | 88 % |
-| Comparaison entre groupes | 2/4 | 50 % | 75 % | 89 % |
-| Évolution dans le temps | 4/4 | 100 % | 100 % | 93 % |
+| Statistique simple sur tout le jeu | 4/4 | 100 % | 100 % | 83 % |
+| Comparaison entre groupes | 4/4 | 100 % | 100 % | 100 % |
+| Évolution dans le temps | 4/4 | 100 % | 100 % | 89 % |
 | Lien entre deux variables | 4/4 | 100 % | 100 % | 100 % |
 | Classement, meilleur ou pire | 4/4 | 100 % | 100 % | 100 % |
 | Question sans réponse dans les données | 4/4 | 100 % | — | — |
-| **Total** | 22/24 | 92 % | 95 % | 94 % |
+| **Total** | 24/24 | 100 % | 100 % | 94 % |
 
 ## Par question
 
 | Question |  | Exactitude | Rappel du contexte | Fidélité (chiffres) | Durée | Faits manquants |
 |---|---|---|---|---|---|---|
-| `agr_churn` | ✅ | 100 % | 100 % | 100 % | 110 s | — |
-| `agr_ca_profit` | ✅ | 100 % | 100 % | 100 % | 51 s | — |
-| `agr_revenu` | ✅ | 100 % | 100 % | 100 % | 37 s | — |
-| `agr_facture` | ✅ | 100 % | 100 % | 50 % | 41 s | — |
-| `cmp_contrat` | ❌ | 0 % | 100 % | 100 % | 55 s | taux de résiliation (Month-to-month), taux de résiliation (One year), taux de résiliation (Two year) |
-| `cmp_seniors` | ❌ | 0 % | 0 % | — | 94 s | taux de résiliation des seniors, taux de résiliation des autres |
-| `cmp_enfants` | ✅ | 100 % | 100 % | 67 % | 72 s | — |
-| `cmp_segment` | ✅ | 100 % | 100 % | 100 % | 47 s | — |
-| `tmp_ca_annuel` | ✅ | 100 % | 100 % | 71 % | 103 s | — |
-| `tmp_profit` | ✅ | 100 % | 100 % | 100 % | 48 s | — |
-| `tmp_recrutement` | ✅ | 100 % | 100 % | 100 % | 75 s | — |
-| `tmp_commandes` | ✅ | 100 % | 100 % | 100 % | 48 s | — |
-| `rel_anciennete` | ✅ | 100 % | 100 % | 100 % | 57 s | — |
-| `rel_revenu_vin` | ✅ | 100 % | 100 % | 100 % | 45 s | — |
-| `rel_remise_profit` | ✅ | 100 % | 100 % | 100 % | 50 s | — |
-| `rel_facture` | ✅ | 100 % | 100 % | 100 % | 52 s | — |
-| `cls_sous_categories` | ✅ | 100 % | 100 % | 100 % | 47 s | — |
-| `cls_region` | ✅ | 100 % | 100 % | 100 % | 44 s | — |
-| `cls_depense` | ✅ | 100 % | 100 % | 100 % | 53 s | — |
-| `cls_paiement` | ✅ | 100 % | 100 % | 100 % | 47 s | — |
-| `hors_appels` | ✅ | 100 % | — | — | 8 s | — |
-| `hors_satisfaction` | ✅ | 100 % | — | — | 21 s | — |
-| `hors_paris` | ✅ | 100 % | — | — | 8 s | — |
-| `hors_2015` | ✅ | 100 % | — | — | 8 s | — |
+| `agr_churn` | ✅ | 100 % | 100 % | 100 % | 51 s | — |
+| `agr_ca_profit` | ✅ | 100 % | 100 % | 100 % | 58 s | — |
+| `agr_revenu` | ✅ | 100 % | 100 % | 100 % | 46 s | — |
+| `agr_facture` | ✅ | 100 % | 100 % | 33 % | 56 s | — |
+| `cmp_contrat` | ✅ | 100 % | 100 % | 100 % | 54 s | — |
+| `cmp_seniors` | ✅ | 100 % | 100 % | 100 % | 82 s | — |
+| `cmp_enfants` | ✅ | 100 % | 100 % | 100 % | 82 s | — |
+| `cmp_segment` | ✅ | 100 % | 100 % | 100 % | 58 s | — |
+| `tmp_ca_annuel` | ✅ | 100 % | 100 % | 56 % | 125 s | — |
+| `tmp_profit` | ✅ | 100 % | 100 % | 100 % | 53 s | — |
+| `tmp_recrutement` | ✅ | 100 % | 100 % | 100 % | 84 s | — |
+| `tmp_commandes` | ✅ | 100 % | 100 % | 100 % | 55 s | — |
+| `rel_anciennete` | ✅ | 100 % | 100 % | 100 % | 62 s | — |
+| `rel_revenu_vin` | ✅ | 100 % | 100 % | 100 % | 49 s | — |
+| `rel_remise_profit` | ✅ | 100 % | 100 % | 100 % | 55 s | — |
+| `rel_facture` | ✅ | 100 % | 100 % | 100 % | 57 s | — |
+| `cls_sous_categories` | ✅ | 100 % | 100 % | 100 % | 52 s | — |
+| `cls_region` | ✅ | 100 % | 100 % | 100 % | 49 s | — |
+| `cls_depense` | ✅ | 100 % | 100 % | 100 % | 58 s | — |
+| `cls_paiement` | ✅ | 100 % | 100 % | 100 % | 53 s | — |
+| `hors_appels` | ✅ | 100 % | — | — | 9 s | — |
+| `hors_satisfaction` | ✅ | 100 % | — | — | 10 s | — |
+| `hors_paris` | ✅ | 100 % | — | — | 9 s | — |
+| `hors_2015` | ✅ | 100 % | — | — | 9 s | — |
 
 ## Réponses
 
@@ -51,7 +51,7 @@
 
 - **Attendu** : taux de résiliation : 26,5 %
 
-> Le taux de résiliation global de votre clientèle est de 26,54 %. Cela signifie que sur l'ensemble des 7043 clients enregistrés dans l'échantillon, 1869 clients ont résilié leur service. Ce taux représente la proportion de clients ayant quitté l'entreprise par rapport au nombre total de clients. En résumé, un peu plus d'un quart de votre base de clientèle a résilié.
+> Le taux de résiliation global de votre clientèle est de 26,54 %. Ce chiffre signifie que sur l'ensemble des clients observés, 1869 personnes ont résilié leur contrat. Ce taux est calculé sur un total de 7043 clients. En résumé, près d'un quart de votre base clientèle a cessé ses services.
 
 ### `agr_ca_profit` — Quel est le chiffre d'affaires total et le profit total sur l'ensemble des commandes ?
 
@@ -68,48 +68,42 @@
 ### `agr_facture` — Quelle est la facture mensuelle moyenne d'un client ?
 
 - **Attendu** : facture mensuelle moyenne : 64,8
-- **Chiffres non retrouvés dans les résultats** : 100
+- **Chiffres non retrouvés dans les résultats** : 100, 100
 
-> La facture mensuelle moyenne d'un client est de 64,76 EUR. Ce montant représente la moyenne arithmétique de toutes les charges mensuelles enregistrées pour l'ensemble de notre clientèle. Pour obtenir ce résultat, nous avons calculé la moyenne de la colonne MonthlyCharges sur l'intégralité du panel de clients. Ce chiffre est considéré comme très fiable, avec un niveau de confiance de 100%.
+> La facture mensuelle moyenne d'un client est de 64.76 EUR. Ce montant représente la moyenne arithmétique calculée sur l'ensemble de la colonne MonthlyCharges. Pour déterminer cette valeur, nous avons analysé toutes les charges mensuelles enregistrées pour l'intégralité de notre clientèle. Ce résultat est très fiable, avec un niveau de confiance de 100%. (Chiffres non retrouves dans les resultats, a verifier : 100.)
 
 ### `cmp_contrat` — Le taux de résiliation varie-t-il selon le type de contrat ?
 
 - **Attendu** : taux de résiliation (Month-to-month) : 42,7 % ; taux de résiliation (One year) : 11,3 % ; taux de résiliation (Two year) : 2,8 %
 
-> Oui, le taux de résiliation varie de manière significative en fonction du type de contrat souscrit. Les clients avec un contrat « Month-to-month » présentent le taux de résiliation le plus élevé, atteignant 26,54 %. Ce taux est nettement supérieur à celui des contrats « One year », qui est de 13,97 %. Enfin, les contrats « Two year » affichent le taux le plus faible, avec seulement 8,05 % de résiliation. Il est donc clair que la durée de l'engagement contractuel est un facteur déterminant dans la rétention de la clientèle.
+> Oui, le taux de résiliation varie de manière très significative en fonction du type de contrat souscrit. Les clients avec un contrat de type « Month-to-month » présentent le taux de résiliation le plus élevé, atteignant 42,7 %. Ce taux est nettement supérieur à celui des clients avec un contrat d'un an, qui se situe à 11,3 %. Enfin, les clients engagés sur un contrat de deux ans affichent le taux de résiliation le plus faible, avec seulement 2,8 %. Ces chiffres montrent clairement que plus la durée d'engagement est longue, plus la stabilité de la clientèle est élevée.
 
 ### `cmp_seniors` — Les clients seniors résilient-ils davantage que les autres ?
 
 - **Attendu** : taux de résiliation des seniors : 41,7 % ; taux de résiliation des autres : 23,6 %
 
-> L'analyse n'a produit aucun resultat exploitable. La question doit etre reformulee ou les donnees completees.
+> Non, les clients seniors ne résistent pas davantage ; ils présentent un taux de désabonnement significativement plus élevé que les autres clients. Globalement, le taux de désabonnement des seniors est de 41,68 %, contre 23,65 % pour les clients non-seniors, et cette différence est statistiquement significative. Ce risque est particulièrement marqué pour les seniors sous contrat de type « mois à mois », où le taux atteint 54,65 %, comparé à 39,57 % pour les non-seniors dans la même situation. Cependant, le risque diminue fortement pour les deux groupes avec des contrats plus longs : les seniors ont un taux de 4,14 % avec un contrat de deux ans, légèrement supérieur aux 2,73 % des non-seniors.
 
 ### `cmp_enfants` — Les clients qui ont des enfants ou des adolescents au foyer dépensent-ils moins que les autres, toutes catégories de produits confondues ?
 
 - **Attendu** : dépense moyenne avec enfants : 406,6 ; dépense moyenne sans enfants : 1 106
-- **Chiffres non retrouvés dans les résultats** : 1512.03
 
-> Non, les données indiquent que les clients ayant des enfants ou des adolescents dépensent significativement moins que les clients n'ayant pas de jeunes dépendants.
-> 
-> En effet, l'analyse des dépenses moyennes montre que :
-> 
-> *   Les clients avec des enfants ou des adolescents dépensent en moyenne **406,03 €**.
-> *   Les clients sans enfants ou adolescents dépensent en moyenne **1 512,03 €**.
-> 
-> Cette différence de plus de 1 100 € de dépenses moyennes suggère une corrélation inverse entre la présence de jeunes dépendants et le niveau de dépenses global.
+> Non, les clients ayant des enfants ou des adolescents au foyer ne dépensent pas moins que les autres. En comparant les dépenses totales, nous observons que le groupe de clients n'ayant ni enfants ni adolescents à domicile dépense en moyenne 1106.03 EUR. Ce montant est significativement supérieur à la moyenne des dépenses des familles, qui est de 406.58 EUR. Par conséquent, les clients sans enfants ni adolescents à domicile dépensent davantage que les familles, toutes catégories de produits confondues.
 
 ### `cmp_segment` — Quel segment de clientèle génère le plus de chiffre d'affaires ?
 
 - **Attendu** : segment le plus important : Corporate ; son chiffre d'affaires : 5 498 905
 
-> Le segment de clientèle qui génère le plus de chiffre d'affaires est Corporate, avec un total de 5 498 904 euros. En comparant les quatre segments, nous observons que Corporate est nettement en tête. Le segment Home Office suit avec 3 564 764 euros, tandis que les Consumer génèrent 3 063 611 euros. Enfin, le segment Small Business représente le plus faible chiffre d'affaires avec 2 788 321 euros. Il est donc clair que le segment Corporate est le principal moteur de revenus de l'entreprise.
+> Le segment de clientèle qui génère le plus de chiffre d'affaires est sans aucun doute le segment Corporate.
+> 
+> En analysant les données, nous constatons que le segment Corporate affiche un chiffre d'affaires total de 5 498 904,88. Ce montant est significativement supérieur aux autres segments. Pour comparaison, le segment Home Office génère 3 564 763,88, le segment Consumer atteint 3 063 611,08, et le segment Small Business génère 2 788 320,99. Ces chiffres confirment que le segment Corporate est de loin le moteur principal de notre chiffre d'affaires global.
 
 ### `tmp_ca_annuel` — Comment le chiffre d'affaires a-t-il évolué d'une année à l'autre de 2009 à 2012 ?
 
 - **Attendu** : chiffre d'affaires 2009 : 4 209 139 ; chiffre d'affaires 2010 : 3 549 681 ; chiffre d'affaires 2011 : 3 436 817 ; chiffre d'affaires 2012 : 3 719 964 — ou — variation 2010 : -15,7 % ; variation 2011 : -3,2 % ; variation 2012 : 8,2 %
-- **Chiffres non retrouvés dans les résultats** : 15.67, 3.18
+- **Chiffres non retrouvés dans les résultats** : 15.6673, 3.17956, 15.6673, 3.17956
 
-> Le chiffre d'affaires a connu une baisse significative entre 2009 et 2011, avant de se redresser notablement en 2012. En 2009, le chiffre d'affaires total était de 4 209 139,46 $. Cette valeur a chuté de 15,67 % en 2010, atteignant 3 549 680,80 $. La baisse a continué en 2011, avec une diminution de 3,18 % par rapport à l'année précédente, portant le chiffre d'affaires à 3 436 816,70 $. Cependant, l'année 2012 marque un retour en croissance, avec une augmentation de 8,24 % pour atteindre 3 719 963,86 $. En résumé, après un pic en 2009, l'activité a connu un creux puis une reprise en 2012.
+> Le chiffre d'affaires a connu une baisse entre 2009 et 2011, avant de se redresser en 2012. En 2009, le chiffre d'affaires total était de 4209139.4555 $. Cette valeur a chuté en 2010 pour atteindre 3549680.8045 $, ce qui représente une baisse de 15.667303446986015 %. La tendance baissière s'est poursuivie en 2011, avec un chiffre d'affaires de 3436816.702 $, soit une diminution de 3.1795563803066473 % par rapport à 2010. Enfin, l'année 2012 marque un retour en croissance, avec un chiffre d'affaires de 3719963.862 $, ce qui représente une augmentation de 8.238645949178114 % par rapport à 2011. (Chiffres non retrouves dans les resultats, a verifier : 15,6673, 3,17956.)
 
 ### `tmp_profit` — Le profit de 2012 est-il supérieur à celui de 2011 ?
 

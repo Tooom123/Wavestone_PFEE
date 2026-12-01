@@ -28,15 +28,17 @@ Un exemple = le prompt exact du générateur de code (plan, profil, contrat) et 
    le plan et le code de chaque réponse ;
 2. le cache des réponses (`docs/cache.md`) : les analyses acceptées par la critique en usage réel.
 
-20 questions ne suffisent pas : il faut quelques centaines d'exemples. La source prévue, ce sont
-des **paraphrases du golden dataset** : chaque question réalisable est reformulée (10 variantes),
-l'agent y répond, et seuls les codes dont le résultat contient les faits attendus sont gardés.
-La vérité terrain ne change pas avec la formulation, c'est ce qui rend la vérification gratuite.
+20 questions ne suffisent pas : il faut quelques centaines d'exemples. La source principale, ce
+sont des **paraphrases du golden dataset** (`scripts/finetune_collect.py`) : chaque question
+réalisable est reformulée par le planificateur (10 variantes, mêmes chiffres), l'agent y répond,
+et seuls les codes dont le résultat contient les faits attendus sont gardés. La vérité terrain
+ne change pas avec la formulation, c'est ce qui rend la vérification gratuite. La collecte
+reprend où elle s'est arrêtée : elle peut tourner une nuit, en plusieurs fois.
 
 **Pas de fuite vers l'évaluation.** Entraîner sur des paraphrases du golden puis évaluer sur le
-golden mesurerait la mémoire du modèle. Découpage prévu : entraînement sur les paraphrases de
-deux jeux de données, évaluation sur le troisième et sur des questions nouvelles, rédigées
-après l'entraînement.
+golden mesurerait la mémoire du modèle. Découpage : la collecte ne porte que sur `telco_churn` et
+`superstore` ; `personality` reste réservé à l'évaluation, avec des questions nouvelles
+rédigées après l'entraînement.
 
 ## Entraînement et mise en service
 
@@ -53,7 +55,7 @@ après l'entraînement.
 
 | Poste | Ordre de grandeur |
 |---|---|
-| Générer les données : environ 200 runs de paraphrases à environ 80 s | ~4,5 h de GPU, < 0,20 € d'électricité |
+| Générer les données : 150 reformulations à environ 55 s (mesuré sur l'essai du 01/12) | ~2 h 30 de GPU, environ 0,15 € d'électricité (≈ 340 W à 0,16 €/kWh) |
 | Entraîner (QLoRA 7B, quelques centaines d'exemples, RTX 4070 SUPER) | 1 à 2 h de GPU, ESTIMÉ |
 | Évaluer et adopter (golden dataset complet) | ~21 min de calcul (`docs/modeles.md`) |
 | Relire les exemples et les résultats | quelques heures d'ingénieur, HYPOTHÈSE : le vrai coût |
@@ -63,9 +65,15 @@ de base, il faut rejouer l'entraînement et l'évaluation. C'est la raison d'aut
 chaîne (données → entraînement → golden → verrou) avant de l'utiliser, et de ne l'adopter que
 si le gain mesuré sur le golden le justifie.
 
-## État au 30/11/2026
+## État au 01/12/2026
 
-- Fait : export des exemples (`scripts/finetune_data.py`), plan et code enregistrés par
-  `run_golden.py`, adoption conditionnelle (`upgrade_model.py`), juge d'évaluation comparé
-  (`docs/eval/juges.md`).
-- À faire : paraphrases et collecte (Docker et GPU), premier entraînement QLoRA, mesure du gain.
+- Fait : collecte (`scripts/finetune_collect.py`), export des exemples
+  (`scripts/finetune_data.py`), plan et code enregistrés par `run_golden.py`, adoption
+  conditionnelle (`upgrade_model.py`), juge d'évaluation comparé (`docs/eval/juges.md`).
+- Essai de collecte : 3 questions, 3 reformulations chacune, 9 réponses justes sur 9, environ
+  55 s par reformulation. Avec les 15 questions réussies du golden sur les deux jeux
+  d'entraînement : **24 exemples**. Une reformulation peut glisser de sens (« performance en
+  matière de rétention » pour « taux de résiliation ») : la vérification par les faits attendus
+  la garde si le calcul reste le même, à relire avant l'entraînement.
+- À faire : la collecte complète (15 questions × 10 reformulations, environ 2 h 30 de GPU),
+  le premier entraînement QLoRA, la mesure du gain.

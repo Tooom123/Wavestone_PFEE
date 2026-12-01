@@ -11,7 +11,7 @@ l'inverse de ses propres chiffres.
 |---|---|---|
 | Planificateur | `hors_perimetre` | Avant tout calcul, le planificateur vérifie que les données couvrent la question (une colonne, une période). Sinon : arrêt, réponse fixe qui dit ce qui manque, sans LLM ni chiffre. |
 | Planificateur | `colonnes_inventees` | Les colonnes absentes du profil sont retirées du plan avant de générer du code. |
-| Générateur de code | `code_en_erreur` | Le code qui échoue repart vers le générateur avec l'erreur, expurgée des valeurs de données. |
+| Générateur de code | `code_en_erreur` | Le code qui échoue repart vers le générateur avec l'erreur, expurgée des valeurs de données. Pour une erreur connue, un indice déterministe dit en clair ce que l'expurgation masque : une colonne texte (Yes/No) dans un calcul numérique faisait échouer `cmp_seniors` cinq fois de suite ; avec l'indice, il passe au 2e essai (3 runs sur 3). Second indice, « sélection vide » : `tmp_ca_annuel` retire 2009 par un `dropna` puis l'y cherche ; l'indice ne le corrige qu'une fois sur trois, le générateur alterne `.item()` et `.values[0]` sans toucher au `dropna`. |
 | Sandbox | `delai_depasse` | Le code est tué au-delà de `SANDBOX_TIMEOUT_SECONDS`. |
 | Critique | `resultat_rejete`, `replanification` | Le résultat est rejeté s'il ne répond pas au plan ; la critique peut demander un nouveau plan. |
 | Boucle | `plafond_iterations` | Au bout de `MAX_ITERATIONS` essais, le meilleur résultat obtenu est rendu. |

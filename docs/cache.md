@@ -57,6 +57,23 @@ cache.
 
 Une réponse servie par le cache évite un run complet : environ 80 s de GPU et environ 0,29 € au
 coût complet du poste local, soit environ 0,10 € via une API cloud (`docs/finops/`). Le gain
-réel dépend du taux de questions répétées, à mesurer sur un usage réel. L'effet de la
-réutilisation de code (nombre d'essais, durée) reste à mesurer sur des paires de questions
-proches du golden dataset.
+réel dépend du taux de questions répétées, à mesurer sur un usage réel.
+
+Mesures sur des paires de questions proches du golden dataset (réponse exacte, reformulation,
+question piège, réutilisation de code) : [`cache-mesures.md`](cache-mesures.md), produites par
+`scripts/cache_bench.py`. Ce qu'elles montrent (01/12/2026, une mesure par cas) :
+
+- **Réponse servie** : la même question revient en moins de 0,1 s, une reformulation en 5 s
+  (le temps de la confirmation par le LLM), au lieu de 50 à 125 s. Les réponses servies sont
+  justes.
+- **Aucune réponse servie à tort** : les trois questions proches mais différentes (autre groupe,
+  autre indicateur, autres années) sont recalculées. « Quel segment réalise le plus de ventes ? »
+  partage la moitié de ses mots avec « Quelle région… » : c'est la confirmation du LLM qui l'a
+  écartée.
+- **Une réponse douteuse n'est pas mise en cache** : la première réponse sur le chiffre
+  d'affaires annuel avait un chiffre signalé « à vérifier ». Elle n'a pas été gardée, et la même
+  question a été recalculée.
+- **Réutilisation de code : pas de gain mesurable ici.** Les trois questions cibles réussissent
+  déjà au premier essai sans exemple : il n'y a rien à gagner. La réutilisation n'a pas dégradé
+  les réponses (trois sur trois justes). Son intérêt reste à montrer sur des questions qui
+  demandent plusieurs essais.
