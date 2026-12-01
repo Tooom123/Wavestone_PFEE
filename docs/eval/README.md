@@ -301,15 +301,14 @@ expérience Langfuse.
 - **Une réponse juste peut échouer** si elle exprime le fait autrement que prévu : un écart en
   points au lieu des deux taux, un arrondi au-delà de la tolérance, une traduction non listée.
   Lire les faits manquants dans `resultats.md` avant de conclure à une erreur de l'agent.
-- **Le sens d'une réponse oui/non n'est pas vérifié** : les métriques contrôlent les chiffres et
-  les libellés, pas le « Oui » ou le « Non » qui les précède. Sur les six questions fermées, la
-  synthèse (`gemma4:e4b`) conclut à l'envers dans 3 cas sur 18 (01/12/2026), toujours sur
-  `cmp_seniors` : « Non, ne résilient pas davantage », chiffres justes à l'appui (41,68 % contre
-  23,65 %). Ni une consigne ajoutée au prompt ni un modèle plus gros ne l'ont corrigé sans
-  dégrader le reste (`docs/modeles.md`, historique). Piste : ajouter au golden un fait
-  « verdict » (oui/non) par question fermée.
-- **Une seule exécution ne suffit pas** : la génération de code varie d'un run à l'autre. Juger
-  sur plusieurs passages avant de comparer deux versions de modèles.
+- **Le sens d'une réponse oui/non est lu par des règles fixes** (`polarity.py`) : « Oui »/« Non »
+  en tête, sinon négation ou affirmation de la première phrase. Une tournure inhabituelle peut
+  être mal lue. Le même module sert au garde-fou de la synthèse : le verdict du golden n'est
+  donc pas un juge indépendant de ce garde-fou, mais la réponse attendue, elle, vient des
+  données.
+- **Une seule exécution ne suffit pas** : la génération de code varie d'un run à l'autre. Depuis
+  le 01/12, deux passages sont comparés ([`stabilite.md`](stabilite.md)) ; le score prudent est
+  celui des questions réussies aux deux.
 - **La modélisation n'est pas couverte** : une classification ou un clustering n'ont pas de
   réponse unique à figer. Les trois cas historiques (`scripts/run_eval.py`) restent l'épreuve
   de ces familles.

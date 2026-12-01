@@ -18,12 +18,25 @@ l'inverse de ses propres chiffres.
 | Humain | `plan_refuse` | Le plan peut être refusé avant toute exécution. |
 | Synthèse | `constat_contredit` | Un constat rédigé par le code qui cite, pour des groupes présents dans une table, des chiffres absents de cette table est écarté avant la synthèse : les tables calculées font foi. |
 | Synthèse | `chiffre_non_etaye`, `chiffre_signale` | La réponse est relue avec les règles de la métrique de fidélité du golden dataset. Un chiffre ou une année absents des résultats entraîne une réécriture ; s'il persiste, il est signalé dans la réponse « à vérifier ». |
+| Synthèse | `conclusion_contredite`, `conclusion_signalee` | Question fermée (oui/non) : le critique (`qwen2.5-coder:14b`) répond à la question d'après les seuls chiffres, et le sens de la première phrase est lu par des règles fixes (`polarity.py`). S'ils divergent, réécriture qui commence par le bon « Oui » ou « Non » ; si le désaccord persiste, la réponse le signale. |
+| Profilage | — | Le séparateur des CSV est détecté (`;` des exports français) et donné au générateur de code. Sans cela, un export européen était lu comme une seule colonne. |
 
-S'y ajoutent deux consignes de cohérence, issues des erreurs observées :
+**Pourquoi le contrôle du sens de la conclusion.** La synthèse (`gemma4:e4b`) ouvrait parfois
+par un « Non » à contresens : « Non, les seniors ne résilient pas davantage », chiffres justes à
+l'appui (41,68 % contre 23,65 %). Sur 18 synthèses rejouées des six questions fermées : 15
+justes sans contrôle, **18 avec**. Demander au second modèle si la phrase « va dans le sens des
+chiffres » ne suffisait pas (il laissait passer la double négation de `cmp_enfants`) ; lui faire
+répondre à la question d'après les chiffres, puis comparer à une lecture déterministe de la
+phrase, si. Coût : un appel du critique par question fermée, et un échange des deux modèles en
+mémoire GPU (environ 15 à 30 s sur 12 Go).
+
+S'y ajoutent trois consignes de rédaction, issues des erreurs observées :
 - le planificateur prévoit, pour toute comparaison de groupes, une étape qui calcule l'indicateur
   de chaque groupe (taux, moyenne), pas seulement un test ou un coefficient ;
 - la synthèse cite la valeur de chaque groupe avant de conclure, et sa conclusion va dans le
-  sens de ces valeurs.
+  sens de ces valeurs ;
+- la synthèse recopie les chiffres sans les arrondir au-delà d'une décimale (« 42 % » pour
+  41,68 %, ou « 1 100 » pour 1 106, faisaient échouer des réponses justes).
 
 **Pourquoi un contrôle de fidélité déterministe.** Sur `cmp_contrat`, le code a produit une
 table juste (42,7 % de résiliation pour les contrats mensuels) et, à côté, un constat faux
