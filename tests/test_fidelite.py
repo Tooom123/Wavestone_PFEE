@@ -165,3 +165,18 @@ def test_sans_verificateur_ou_question_ouverte_aucun_appel() -> None:
     synthesize(plan, _seniors_artifacts(), client=FakeLLM(["Le taux est de 41,68 %."]),
                verifier=verifier)  # fmt: skip
     assert verifier.prompts == []
+
+
+def test_reponse_sans_chiffre_reecrite() -> None:
+    """tmp_tgv_annulations, 01/12 : une lettre « Monsieur/Madame » sans un seul taux."""
+    from agent_data.graph import RunTrace
+    from agent_data.rendering import synthesize
+    from tests.conftest import FakeLLM
+
+    plan = _seniors_plan().model_copy(update={"question": "Quel est le taux des seniors ?"})
+    writer = FakeLLM(["Monsieur, la fiabilite varie selon les periodes.",
+                      "Le taux de résiliation des seniors est de 41,68 %."])  # fmt: skip
+    trace = RunTrace()
+    answer = synthesize(plan, _seniors_artifacts(), client=writer, trace=trace)
+    assert "41,68" in answer
+    assert [g["name"] for g in trace.guardrails] == ["reponse_sans_chiffre"]

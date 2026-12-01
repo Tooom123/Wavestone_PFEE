@@ -11,6 +11,7 @@ import re
 from typing import TYPE_CHECKING
 
 from agent_data.llm import LLMClient, get_client
+from agent_data.numbers import artifacts_content, numbers_in
 from agent_data.polarity import first_sentence, is_closed_question, polarity, words
 from agent_data.rendering.fidelity import contradicted_findings, unsupported_claims
 from agent_data.schemas import AnalysisPlan, Artifact
@@ -53,6 +54,14 @@ Ta reponse precedente :
 Elle cite des chiffres ou des annees absents des resultats : {claims}. Reecris-la en ne citant \
 que des chiffres et des annees qui figurent dans les resultats ci-dessus, recopies tels quels \
 (arrondis au plus a l'unite ou a la decimale, jamais a la dizaine, a la centaine ou au millier)."""
+
+_NO_NUMBER = """
+
+Ta reponse precedente :
+{answer}
+
+Elle ne cite aucun chiffre des resultats ci-dessus. Reecris-la : reponds a la question posee en \
+3 a 6 phrases, en citant les chiffres cles des resultats."""
 
 _UNVERIFIED = " (Chiffres non retrouves dans les resultats, a verifier : {claims}.)"
 
@@ -140,6 +149,10 @@ def describe_artifacts(artifacts: list[Artifact], *, max_rows: int = 12) -> str:
     return "\n\n".join(blocks)
 
 
+def _numbers_of(artifacts: list[Artifact]) -> list[float]:
+    return artifacts_content(artifacts)[1]
+
+
 def synthesize(
     plan: AnalysisPlan,
     artifacts: list[Artifact],
@@ -186,6 +199,12 @@ def synthesize(
         answer = _check_conclusion(
             answer, prompt, plan.question, describe_artifacts(artifacts), client, verifier, trace
         )
+    if not numbers_in(answer) and _numbers_of(artifacts):
+        # Une reponse sans aucun chiffre, alors que les resultats en ont : la synthese a derive
+        # (observe : une lettre « Monsieur/Madame le Decideur » sans un seul taux).
+        if trace is not None:
+            trace.block("synthesis", "reponse_sans_chiffre", first_sentence(answer)[:200])
+        answer = client.complete(prompt + _NO_NUMBER.format(answer=answer), system=SYSTEM_PROMPT)
     claims = unsupported_claims(answer, artifacts, context)
     if not claims:
         return answer
