@@ -48,15 +48,31 @@ def _labels(tables: list[Artifact]) -> set[str]:
     }
 
 
+#: Colonnes dont les valeurs entieres sont des annees (« Year », « annee », « Order Date »).
+_YEAR_COLUMN = re.compile(r"ann[ée]e|year|date|\ban\b|exercice|period", re.IGNORECASE)
+
+
 def _table_years(tables: list[Artifact]) -> set[str]:
-    """Les annees presentes dans les tables (valeurs entieres ou dates ecrites en texte)."""
+    """Les annees des tables : dates ecrites en texte, ou entiers d'une colonne d'annees.
+
+    Un entier entre 1900 et 2100 n'est pas une annee par lui-meme : 2 070 circulations
+    prevues dans une table de gares en faisaient une, et un constat juste sur 2023 etait
+    ecarte (cls_tgv_gare, 01/12).
+    """
     years: set[str] = set()
     for t in tables:
-        for row in t.payload.rows:  # type: ignore[union-attr]
-            for v in row:
+        payload = t.payload
+        yearish = {i for i, c in enumerate(payload.columns) if _YEAR_COLUMN.search(str(c))}  # type: ignore[union-attr]
+        for row in payload.rows:  # type: ignore[union-attr]
+            for i, v in enumerate(row):
                 if isinstance(v, str):
                     years.update(_YEAR.findall(v))
-                elif isinstance(v, int | float) and float(v).is_integer() and 1900 <= v <= 2100:
+                elif (
+                    i in yearish
+                    and isinstance(v, int | float)
+                    and float(v).is_integer()
+                    and 1900 <= v <= 2100
+                ):
                     years.add(str(int(v)))
     return years
 

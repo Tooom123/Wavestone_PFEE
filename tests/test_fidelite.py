@@ -206,3 +206,21 @@ def test_le_constat_aux_annees_absentes_est_ecarte() -> None:
     )
     assert contradicted_findings([years, invented, fair]) == [invented]
     assert contradicted_findings([invented]) == []  # sans table, rien a comparer
+
+
+def test_un_total_n_est_pas_une_annee() -> None:
+    """cls_tgv_gare : 2 070 circulations dans une table de gares, constat juste sur 2023."""
+    gares = Artifact(
+        id="t",
+        step_id="s2",
+        title="Circulations par gare",
+        payload=Table(columns=["Gare de départ", "Nombre de circulations prévues"],
+                      rows=[["PARIS LYON", 12787], ["LILLE", 2070], ["NANTES", 1958]]),
+    )  # fmt: skip
+    finding = Artifact(
+        id="f",
+        step_id="s3",
+        title="Constat",
+        payload=Finding(statement="En 2023, la gare la plus desservie est PARIS LYON avec 12787"),
+    )
+    assert contradicted_findings([gares, finding]) == []
