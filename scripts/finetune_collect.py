@@ -1,6 +1,6 @@
 """Collecte des exemples de fine-tuning : paraphrases du golden dataset, verifiees.
 
-    uv run python scripts/finetune_collect.py                     # 10 paraphrases, ~4 h
+    uv run python scripts/finetune_collect.py                     # 10 reformulations, ~2 h 30
     uv run python scripts/finetune_collect.py --variantes 2 --max 4   # essai court
     uv run python scripts/finetune_collect.py --stats             # bilan, sans run
 

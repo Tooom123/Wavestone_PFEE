@@ -55,7 +55,7 @@ rédigées après l'entraînement.
 
 | Poste | Ordre de grandeur |
 |---|---|
-| Générer les données : environ 200 runs de paraphrases à environ 80 s | ~4,5 h de GPU, < 0,20 € d'électricité |
+| Générer les données : 150 reformulations à environ 55 s (mesuré sur l'essai du 01/12) | ~2 h 30 de GPU, environ 0,15 € d'électricité (≈ 340 W à 0,16 €/kWh) |
 | Entraîner (QLoRA 7B, quelques centaines d'exemples, RTX 4070 SUPER) | 1 à 2 h de GPU, ESTIMÉ |
 | Évaluer et adopter (golden dataset complet) | ~21 min de calcul (`docs/modeles.md`) |
 | Relire les exemples et les résultats | quelques heures d'ingénieur, HYPOTHÈSE : le vrai coût |
@@ -75,5 +75,5 @@ si le gain mesuré sur le golden le justifie.
   d'entraînement : **24 exemples**. Une reformulation peut glisser de sens (« performance en
   matière de rétention » pour « taux de résiliation ») : la vérification par les faits attendus
   la garde si le calcul reste le même, à relire avant l'entraînement.
-- À faire : la collecte complète (environ 200 reformulations, une nuit de GPU), le premier
-  entraînement QLoRA, la mesure du gain.
+- À faire : la collecte complète (15 questions × 10 reformulations, environ 2 h 30 de GPU),
+  le premier entraînement QLoRA, la mesure du gain.
