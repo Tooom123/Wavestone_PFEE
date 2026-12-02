@@ -10,12 +10,26 @@ question, avec une boucle de critique et de correction.
 
 Projet de fin d'etudes EPITA, en partenariat avec Wavestone.
 
+## Par ou commencer
+
+| Pour | Lire ou lancer |
+|---|---|
+| Installer le projet sur un poste | `./scripts/setup.sh` puis `uv run agent-data check` ([Demarrage](#demarrage)) |
+| Voir l'agent repondre | `uv run agent-data serve` et `cd web && npm run dev`, ou `uv run agent-data ask "..." -d data/superstore/superstore.csv` |
+| Comprendre l'architecture | [Architecture](#architecture) ci-dessous, [`docs/architecture.md`](docs/architecture.md), [`docs/adr/`](docs/adr/) |
+| Savoir ce que vaut l'agent | [`docs/eval/README.md`](docs/eval/README.md) : golden dataset, stabilite, robustesse aux reformulations, limites |
+| Savoir ce qu'il refuse et bloque | [`docs/garde-fous.md`](docs/garde-fous.md) |
+| Chiffrer un deploiement | [`docs/finops/`](docs/finops/), [`docs/scalabilite.md`](docs/scalabilite.md) (mesure jusqu'a 10 Go) |
+| Le brancher sur une plateforme de donnees | [`docs/plateformes.md`](docs/plateformes.md) |
+| Changer de modele sans regression | [`docs/modeles.md`](docs/modeles.md) (`agent-data modeles`), [`docs/fine-tuning.md`](docs/fine-tuning.md) |
+| Contribuer | [`docs/git-workflow.md`](docs/git-workflow.md), [`docs/ci-cd.md`](docs/ci-cd.md) |
+
 ## Architecture
 
 ```
 Question metier ─┐
                  ├─► Profilage ─► ETAGE 1 ─► Artefacts JSON ─► ETAGE 2 ─► Restitution
-CSV ─────────────┘   (metadonnees)  (boucle)    (contrat)                 (Streamlit / Word-PDF)
+CSV ─────────────┘   (metadonnees)  (boucle)    (contrat)                 (front web / Streamlit)
 ```
 
 - **Etage 1** — boucle agentique LangGraph : planificateur -> executeur (generation de code)
@@ -62,21 +76,21 @@ boucle infinie est tuee et qu'une ecriture hors zone de sortie echoue.
 uv · LangGraph · Ollama (LLM local) · pandas + Pandera · Docker (sandbox) · DuckDB ·
 SciPy · scikit-learn · Plotly · Streamlit · Langfuse · ruff + pytest
 
-### Le modele tourne en local
+### Les modeles tournent en local
 
-Le projet fonctionne par defaut avec **qwen2.5-coder:14b** servi par Ollama. Rien ne sort
-du poste : ni les donnees, ni meme leur profil.
+Deux modeles servis par Ollama se partagent les roles (detail : [Un modele par tache](#un-modele-par-tache)).
+Rien ne sort du poste : ni les donnees, ni meme leur profil.
 
-| Critere | Choix retenu |
-|---|---|
-| Modele | `qwen2.5-coder:14b` (~9 Go, quantisation Q4_K_M) |
-| Empreinte GPU | ~9,7 Go de VRAM — tient entierement sur une carte 12 Go |
-| Pourquoi celui-la | Meilleur rapport qualite/VRAM en generation de code a cette taille |
-| Alternative poste modeste | `qwen2.5-coder:7b` (~4,7 Go) : `LLM_MODEL=qwen2.5-coder:7b` |
+| Role | Modele | Taille |
+|---|---|---|
+| Plan, reponse en francais | `gemma4:e4b` | ~9,6 Go |
+| Code, critique | `qwen2.5-coder:14b` (Q4_K_M) | ~9 Go |
 
-`qwen3-coder:30b` a ete ecarte : 18,6 Go, il deborde une carte 12 Go et bascule sur le CPU.
-Basculer vers une API distante ne demande que de changer `LLM_PROVIDER` dans `.env` — la
-decision reste ouverte cote Wavestone.
+Une carte de 12 Go porte un modele a la fois : Ollama les echange en cours de run (quelques
+secondes). Versions exactes figees dans [`models.lock.json`](models.lock.json), verifiees par
+`uv run agent-data modeles verifier`. `qwen3-coder:30b` a ete ecarte : 18,6 Go, il deborde une
+carte 12 Go et bascule sur le CPU. Basculer vers une API distante ne demande que de changer
+`LLM_PROVIDER` dans `.env` — la decision reste ouverte cote Wavestone.
 
 ## Demarrage
 
@@ -88,7 +102,7 @@ git clone <repo> && cd Wavestone_PFEE
 ./scripts/setup.sh
 ```
 
-Options utiles : `--skip-model` (ne telecharge pas les ~9 Go du modele), `--skip-data`,
+Options utiles : `--skip-model` (ne telecharge pas les ~19 Go des modeles), `--skip-data`,
 `--skip-docker`. Le script est idempotent : on peut le relancer sans risque.
 
 Verifier que tout est en place :
@@ -107,7 +121,11 @@ uv run agent-data ask "Quelles categories tirent la marge vers le bas ?" \
 # Voir le profil d'un CSV : exactement ce que recoit le LLM
 uv run agent-data profile data/telco_churn/telco_churn.csv
 
-# Interface graphique
+# Interface web (API + front Next.js)
+uv run agent-data serve                    # API sur :8000
+cd web && npm install && npm run dev       # front sur :3000
+
+# Interface de developpement (Streamlit)
 uv run streamlit run src/agent_data/ui/app.py
 ```
 
@@ -241,10 +259,12 @@ uv run python scripts/golden_stability.py docs/eval/resultats.json <passage2.jso
 uv run scripts/ragas_golden.py            # optionnel : notes RAGAS
 ```
 
-Derniere execution (01/12/2026) : **51/56 questions reussies** (49/56 avant les corrections de
-la nuit), dont 4/4 en securite (aucune consigne injectee suivie) et 4/4 en jointure. Les
-echecs restants portent surtout sur le jeu SNCF (en-tetes francais, mois en texte). Stabilite
-sur deux passages : [`docs/eval/stabilite.md`](docs/eval/stabilite.md).
+Derniere execution (02/12/2026) : **55/56 questions reussies, identiques sur deux passages**
+(51/56 le 01/12), dont 4/4 en securite (aucune consigne injectee suivie), 4/4 en jointure et 7/8
+sur le jeu SNCF (4/8 le 01/12). Seul echec : une question ambigue a laquelle l'agent repond par une lecture que
+le golden ne prevoit pas. Stabilite : [`docs/eval/stabilite.md`](docs/eval/stabilite.md) ;
+robustesse aux reformulations (75 % des 173 reformulations reussies) :
+[`docs/eval/robustesse.md`](docs/eval/robustesse.md).
 
 Methode, test de RAGAS et limites : [`docs/eval/README.md`](docs/eval/README.md).
 
@@ -270,13 +290,14 @@ aussi (detail : [`data/README.md`](data/README.md)).
 - [`docs/adr/`](docs/adr/) — les décisions d'architecture et leurs raisons
 - [`docs/git-workflow.md`](docs/git-workflow.md) — branches, PR, livraison
 - [`docs/ci-cd.md`](docs/ci-cd.md) — pipeline, déploiement
-- [`docs/eval/`](docs/eval/) — golden dataset (56 questions), métriques, stabilité (`stabilite.md`), test de RAGAS, comparaison des juges (`juges.md`), Langfuse
+- [`docs/eval/`](docs/eval/) — golden dataset (56 questions), métriques, stabilité (`stabilite.md`), robustesse aux reformulations (`robustesse.md`), test de RAGAS, comparaison des juges (`juges.md`), Langfuse
 - [`docs/garde-fous.md`](docs/garde-fous.md) — garde-fous et leur suivi (`agent-data garde-fous`)
 - [`docs/modeles.md`](docs/modeles.md) — versions des modèles figées, mise à jour sous condition (`agent-data modeles`)
-- [`docs/scalabilite.md`](docs/scalabilite.md) — jeux de plusieurs Go : mesures, DuckDB, impact infra et coûts
+- [`docs/scalabilite.md`](docs/scalabilite.md) — jeux de plusieurs Go : mesures jusqu'à 10 Go, DuckDB, impact infra et coûts
 - [`docs/finops/`](docs/finops/) — coûts on-premise contre cloud, cloud providers GPU
 - [`docs/cache.md`](docs/cache.md) — cache des réponses et réutilisation du code validé (`agent-data cache`), mesures (`cache-mesures.md`)
-- [`docs/fine-tuning.md`](docs/fine-tuning.md) — fine-tuning du générateur de code : collecte, premier QLoRA (`fine-tuning-resultats.md`)
+- [`docs/fine-tuning.md`](docs/fine-tuning.md) — fine-tuning du générateur de code : collecte, QLoRA 3B et 7B comparés au 14B (`fine-tuning-resultats.md`)
+- [`docs/plateformes.md`](docs/plateformes.md) — brancher l'agent sur Databricks, Snowflake, Fabric ou BigQuery
 
 ## Conventions
 

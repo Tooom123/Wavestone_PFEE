@@ -223,6 +223,9 @@ def test_imports_oublies_ajoutes() -> None:
     already = "import pandas as pd\ndf = pd.DataFrame()"
     assert ensure_imports(already) == already
     assert ensure_imports("print(1)") == "print(1)"
+    # Run de 10 Go : `duckdb.sql(...)` sans import, un essai perdu.
+    assert ensure_imports("t = duckdb.sql('SELECT 1')").startswith("import duckdb\n")
+    assert ensure_imports("import duckdb\nt = duckdb.sql('SELECT 1')").count("import duckdb") == 1
 
 
 def test_indices_des_en_tetes_francais() -> None:
@@ -270,3 +273,13 @@ def test_refus_a_tort_d_une_question_de_qualite(csv_ventes) -> None:
     assert not plan_analysis("Combien de clients a Paris ?", [profile_csv(csv_ventes)],
                              client=other).answerable  # fmt: skip
     assert len(other.prompts) == 1
+
+
+def test_taux_affiches_avec_quatre_decimales() -> None:
+    from agent_data.executor.executor import widen_rates
+
+    code = 'evidence=f"portable : {cellular_rate:.2f}, fixe : {taux_fixe:.1f}, ca : {ca:.2f}"'
+    fixed = widen_rates(code)
+    assert "{cellular_rate:.4f}" in fixed and "{taux_fixe:.4f}" in fixed
+    assert "{ca:.2f}" in fixed  # pas un taux : inchange
+    assert widen_rates("x = round(rate, 2)") == "x = round(rate, 2)"

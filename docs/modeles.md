@@ -71,6 +71,10 @@ garder l'ancien modèle.
 |---|---|---|---|---|
 | 01/12/2026 | synthèse | `qwen2.5-coder:14b` | 21/24 (22/24) | **Refusé**. Testé parce que `gemma4:e4b` se trompe de sens sur les questions fermées : « les seniors résilient-ils davantage ? » reçoit « Non… » alors que ses propres chiffres disent oui (15 conclusions justes sur 18 sur les six questions fermées, contre 18 sur 18 pour le candidat). Mais le candidat arrondit trop (2,83 % devient « 3 % »), cite le taux de rétention au lieu du taux de résiliation et traduit les noms de sous-catégories : le golden régresse. |
 
+Le verrou a aussi été re-figé, sans changement de modèle, après chaque amélioration de l'agent :
+51/56 le 01/12 (golden élargi à 56 questions, `--force` car sa taille changeait), **55/56 le
+02/12** (corrections des échecs SNCF, deux passages identiques).
+
 ## Limites
 
 - Le condensat garantit le modèle, pas le résultat : la génération de code varie d'un run à

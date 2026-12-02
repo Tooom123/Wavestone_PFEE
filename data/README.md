@@ -13,7 +13,7 @@ uv run python scripts/download_data.py --list     # voir ce qui est disponible
 
 `./scripts/setup.sh` le fait aussi, avec le reste de l'installation.
 
-## Les trois jeux de donnees
+## Les trois jeux d'origine
 
 Le trio couvre les trois familles d'analyse du perimetre de l'agent. S'il passe ces trois
 cas, il a demontre stats descriptives, ML supervise et exploration non supervisee.

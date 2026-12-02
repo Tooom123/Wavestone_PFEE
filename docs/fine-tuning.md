@@ -65,7 +65,7 @@ de base, il faut rejouer l'entraînement et l'évaluation. C'est la raison d'aut
 chaîne (données → entraînement → golden → verrou) avant de l'utiliser, et de ne l'adopter que
 si le gain mesuré sur le golden le justifie.
 
-## État au 01/12/2026
+## État au 02/12/2026
 
 **Collecte complète.** 28 questions des trois jeux d'entraînement (telco, superstore, banque),
 6 reformulations chacune : 173 traitées, **129 gardées** (faits attendus retrouvés), soit avec
@@ -73,31 +73,44 @@ les 26 questions réussies du golden **155 exemples**. Environ 75 s par reformul
 total. Les reformulations rejetées sont surtout celles qui glissent de sens (« le meilleur mois »
 devenu « le mois le plus actif ») : la vérification par les faits les écarte d'elle-même.
 
-**Premier entraînement QLoRA** (détail : [`fine-tuning-resultats.md`](fine-tuning-resultats.md)).
-Sur `Qwen2.5-Coder-3B-Instruct` en 4 bits : 3 époques en 10 min sur la RTX 4070 SUPER, 6,9 Go de
-mémoire GPU au pic. Évalué sur 14 questions de deux jeux jamais vus, un seul essai, sans boucle :
+**Entraînements QLoRA, 3B puis 7B** (détail : [`fine-tuning-resultats.md`](fine-tuning-resultats.md)).
+Même chaîne, mêmes 155 exemples, 3 époques, modèles en 4 bits sur la RTX 4070 SUPER : le 3B en
+10 min (6,9 Go de mémoire GPU au pic), le 7B en 20 min (10,8 Go). Évalués sur 14 questions de deux
+jeux jamais vus à l'entraînement, un seul essai, sans boucle de correction, à côté du générateur
+de l'agent (`qwen2.5-coder:14b`) sur les mêmes prompts. Chaque code reçoit les corrections
+automatiques de l'agent (imports oubliés, décimales des taux) : sans elles, le 14B perdait 6
+questions sur un `import pandas` oublié, ce que l'agent corrige en production.
 
-| | Code juste (faits retrouvés) |
+| Modèle | Code juste (tous les faits retrouvés) |
 |---|---|
 | 3B de base | 5/14 |
-| 3B + adaptateur | **7/14** |
+| 3B + QLoRA | 7/14 |
+| 7B de base | 10/14 |
+| 7B + QLoRA | 9/14 |
+| `qwen2.5-coder:14b` (production) | 10/14 |
 
-Le gain vient de `personality` (4/7 → 7/7), un jeu au format proche des jeux d'entraînement.
-Sur `tgv_regularite` (0/7 pour les deux) les échecs tiennent au format français, absent de
-l'entraînement : apostrophes dans les en-têtes (`'Gare d'arrivée'` casse la chaîne) et mois
-stockés en texte (`2018-01`). Un modèle spécialisé n'apprend que ce qu'il a vu : la collecte doit
-couvrir les formats des clients. Ces deux erreurs ont aussi reçu une consigne et un indice
-déterministes dans l'agent (`docs/garde-fous.md`).
+**Lecture.**
+- **Le fine-tuning aide le petit modèle, pas le moyen.** Le 3B gagne 2 questions, toutes sur
+  `personality`, au format proche des jeux d'entraînement. Le 7B en perd une : sur 14 questions,
+  l'écart n'est pas significatif, mais il n'y a aucun gain à défendre.
+- **Le 7B de base fait jeu égal avec le 14B de production** sur cet essai unique (10/14 chacun),
+  pour moitié moins de mémoire GPU (~4,7 Go contre ~9 Go en Q4). C'est la piste la plus utile
+  ouverte par ce travail : passer le 7B par `upgrade_model.py --role coder` (golden complet,
+  boucle de correction comprise) avant toute conclusion.
+- **Le format SNCF reste l'obstacle commun** : apostrophes dans les en-têtes (`'Gare d'arrivée'`
+  coupe la chaîne) et mois en texte. Aucun modèle n'en a vu à l'entraînement ; dans l'agent, ce
+  sont les indices d'erreur et la boucle de correction qui les rattrapent (7/8 sur ce jeu au
+  golden final du 02/12).
 
-**Pourquoi le 3B et pas le 7B.** Le 7B demande environ 5 Go de modèle quantifié en plus de 5 Go
-d'environnement (torch, CUDA) : le disque du poste n'avait que 13 Go libres. Le 3B valide la
-chaîne complète (données → entraînement → évaluation dans le sandbox) ; le 7B se fait de la
-même façon sur un poste mieux doté ou un GPU loué (`docs/finops/`, section 3).
+**Recommandation : ne pas adopter de modèle entraîné.** Avec 155 exemples sur trois jeux, le
+fine-tuning ne bat pas le modèle de base de taille égale ou supérieure. Il redeviendrait
+intéressant avec des exemples tirés des formats réels d'un client (exports, en-têtes, codes
+métier), là où un modèle généraliste bute de façon répétée. La chaîne est prête : collecte
+vérifiée par les faits, entraînement, évaluation dans le sandbox.
 
 **Ce qui manque pour adopter un modèle entraîné.** Fusionner l'adaptateur, le convertir en
 GGUF pour Ollama, puis le faire passer par `upgrade_model.py --role coder` (le golden complet,
-avec la boucle de correction). Tant que le 3B entraîné n'atteint pas le 14B de l'agent, il
-n'y a rien à adopter : la valeur de ce premier essai est la chaîne et la mesure.
+avec la boucle de correction).
 
 ```bash
 uv run python scripts/finetune_collect.py --variantes 6          # collecte (~3 h 40)
@@ -106,7 +119,9 @@ uv run python scripts/finetune_data.py --evaluation              # questions ré
 uv venv .agent_data/qlora-venv --python 3.12
 VIRTUAL_ENV=.agent_data/qlora-venv uv pip install torch==2.5.1 transformers==4.46.3 \
     peft==0.13.2 trl==0.12.2 bitsandbytes==0.45.0 accelerate==1.1.1 datasets==3.1.0
-.agent_data/qlora-venv/bin/python scripts/finetune_qlora.py                    # entraînement
-.agent_data/qlora-venv/bin/python scripts/finetune_qlora.py --generation-seule # génération
-uv run python scripts/finetune_eval.py                           # sandbox et rapport
+.agent_data/qlora-venv/bin/python scripts/finetune_qlora.py                    # 3B, entraînement
+.agent_data/qlora-venv/bin/python scripts/finetune_qlora.py --generation-seule # 3B, génération
+.agent_data/qlora-venv/bin/python scripts/finetune_qlora.py --base 7b          # 7B (~20 min)
+.agent_data/qlora-venv/bin/python scripts/finetune_qlora.py --base 7b --generation-seule
+uv run python scripts/finetune_eval.py                           # sandbox, 14B compris, rapport
 ```

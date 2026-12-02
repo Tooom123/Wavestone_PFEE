@@ -19,28 +19,33 @@ code généré **dépasse la mémoire du sandbox** et soit tué.
 `scripts/bench_scale.py` fabrique des CSV de taille croissante en répétant Superstore, puis mesure
 chaque opération dans un processus neuf (durée, mémoire maximale). Résultats bruts :
 [`scalabilite-mesures.json`](scalabilite-mesures.json). Poste de 28 cœurs et 15 Go de RAM ; les
-agrégations DuckDB sont limitées à 2 cœurs, comme dans le sandbox.
+agrégations DuckDB sont limitées à 2 cœurs, comme dans le sandbox. Mesuré de 0,25 à **10 Go**
+(45,7 M lignes) ; une mesure dont la mémoire estimée dépasse la RAM du poste n'est pas lancée.
 
-| Opération | 0,25 Go (1,2 M lignes) | 1 Go (4,6 M lignes) | Tient dans les 2 Go du sandbox à 1 Go ? |
-|---|---|---|---|
-| Profilage pandas (avant) | 20 s · 836 Mo | 79 s · **2 953 Mo** | — (hors sandbox, mais 3 Go de RAM) |
-| **Profilage DuckDB (maintenant)** | 4 s · 933 Mo | **6 s** · 1 334 Mo | — |
-| Calcul type, pandas sur tout le fichier | 2,1 s · 827 Mo | 7,9 s · **2 927 Mo** | **non : le code serait tué** |
-| Calcul type, pandas sur 2 colonnes (`usecols`) | 1,1 s · 261 Mo | 3,7 s · 687 Mo | oui |
-| **Calcul type, DuckDB (2 cœurs)** | 0,3 s · 207 Mo | **0,9 s · 249 Mo** | oui |
-| Même calcul sur Parquet (DuckDB) | 0,06 s · 69 Mo | 0,07 s · 71 Mo | oui |
+| Opération | 0,25 Go | 1 Go | 2,5 Go | 5 Go | **10 Go** |
+|---|---|---|---|---|---|
+| Lignes | 1,2 M | 4,6 M | 11,5 M | 22,9 M | **45,7 M** |
+| Profilage pandas (avant) | 20 s · 836 Mo | 79 s · 2 953 Mo | 244 s · 6 835 Mo | non lancé (~14 Go) | non lancé (~29 Go) |
+| **Profilage DuckDB (maintenant)** | 4 s · 933 Mo | 6 s · 1 334 Mo | 11 s · 1 874 Mo | 20 s · 1 897 Mo | **34 s · 1 753 Mo** |
+| Calcul type, pandas sur tout le fichier | 2,1 s · 827 Mo | 7,9 s · 2 927 Mo (dépasse) | 24 s · 6 813 Mo (dépasse) | non lancé (~14 Go) | non lancé (~29 Go) |
+| Calcul type, pandas sur 2 colonnes (`usecols`) | 1,1 s · 261 Mo | 3,7 s · 687 Mo | 10 s · 1 508 Mo | 19 s · 2 885 Mo (dépasse) | 39 s · 5 343 Mo (dépasse) |
+| **Calcul type, DuckDB (2 cœurs)** | 0,3 s · 207 Mo | 0,9 s · 249 Mo | 2,3 s · 257 Mo | 4,4 s · 256 Mo | **10,4 s · 254 Mo** |
+| Même calcul sur Parquet (DuckDB) | 0,06 s · 69 Mo | 0,07 s · 71 Mo | 0,12 s · 70 Mo | 0,27 s · 72 Mo | 0,47 s · 84 Mo |
 
-*Calcul type : chiffre d'affaires par année, l'opération la plus fréquente du golden dataset.*
+*Calcul type : chiffre d'affaires par année, l'opération la plus fréquente du golden dataset.
+« Dépasse » : au-delà des 2 Go du sandbox, le code serait tué. Le profilage tourne hors sandbox.*
 
-**Lecture.** pandas occupe environ **2,9 fois la taille du fichier** en mémoire : le code que
-l'agent écrivait jusqu'ici (`pd.read_csv` du fichier entier) dépasse le sandbox dès ~0,7 Go de
-CSV. DuckDB parcourt le fichier sans le charger : sa mémoire reste autour de 250 Mo, et sa durée
-croît d'environ 1 s par Go sur 2 cœurs.
-
-**Extrapolation à 10 Go** (linéaire, *non mesurée*, faute de disque sur le poste) : pandas
-demanderait ~29 Go de RAM ; `usecols` ~7 Go (selon le nombre de colonnes lues) ; DuckDB quelques
-centaines de Mo et ~10 s. Le profilage DuckDB passerait à une quarantaine de secondes, contre
-~13 min et ~30 Go pour pandas.
+**Lecture.**
+- **pandas** occupe environ **2,9 fois la taille du fichier** en mémoire : le code que l'agent
+  écrivait au départ (`pd.read_csv` du fichier entier) dépasse le sandbox dès ~0,7 Go de CSV.
+  Même en ne lisant que deux colonnes, il le dépasse vers 3,5 Go.
+- **DuckDB** parcourt le fichier sans le charger : sa mémoire reste à **~250 Mo de 0,25 à 10 Go**,
+  et sa durée croît d'environ 1 s par Go sur 2 cœurs (10,4 s à 10 Go). L'extrapolation faite à
+  1 Go (« quelques centaines de Mo et ~10 s ») est confirmée.
+- **Le profilage DuckDB** passe à 34 s pour 10 Go (une quarantaine estimée), sa mémoire plafonne
+  vers 1,8 Go : elle tient à l'échantillon de 100 000 lignes, pas au volume. Il tourne hors
+  sandbox, sur le poste.
+- **Le Parquet** divise le stockage par ~9 (1,09 Go pour 10 Go de CSV) et le calcul par ~20.
 
 ## Ce qui a changé dans l'agent
 
@@ -97,4 +102,19 @@ Le choix dépend des plateformes et abonnements existants chez Wavestone (point 
   corrigée par la boucle), 49 s au total. Chiffres justes (2012 : 2 042 260 160, identique au
   benchmark). Mais la synthèse a ajouté une phrase sur « 2017 et 2018 », années absentes des
   données : un défaut de l'étage 2, sans lien avec le volume, à surveiller.
-- Extrapolation à 10 Go : linéaire, non mesurée.
+- **Run complet de l'agent sur un CSV de 10 Go (01/12/2026)**, question « Quel est le chiffre
+  d'affaires de chaque année ? » sur 45,7 M lignes : réussi au premier essai, **119 s** au total
+  (dont ~35 s de profilage), 1,9 Go de mémoire pour le processus de l'agent. Le code agrège avec
+  DuckDB dans le sandbox de 2 Go (13,7 s d'exécution). Les quatre chiffres d'affaires sont
+  identiques à la référence DuckDB (2009 : 22 889 300 359). Les premiers essais ont révélé trois
+  défauts, sans lien avec le volume, corrigés depuis :
+  - le code avait rédigé un constat sur « 2016, 2017 et 2018 » aux chiffres inventés, repris par
+    la synthèse (le run d'1 Go avait déjà cité « 2017 et 2018 ») : un constat qui ne cite que
+    des années absentes des tables est désormais écarté (`rendering/fidelity.py`) ;
+  - `import duckdb` oublié : ajouté automatiquement, comme `pandas` et `numpy` ;
+  - le profil d'un gros fichier changeait d'un profilage à l'autre (quantiles approchés calculés
+    en parallèle), donc le prompt et le code aussi : un run a épuisé ses 5 essais sur une
+    requête SQL qu'un autre écrivait juste du premier coup. Les quantiles sont retirés du profil
+    des gros fichiers ; trois profils successifs sont maintenant identiques.
+- Le cache a resservi la réponse défectueuse après la correction : `CACHE_VERSION` est
+  incrémenté quand une correction change les réponses (`docs/cache.md`).

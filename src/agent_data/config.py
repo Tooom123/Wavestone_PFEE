@@ -46,6 +46,12 @@ class Settings(BaseSettings):
     )
     llm_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     llm_timeout_seconds: int = Field(default=180, gt=0)
+    llm_max_context: int = Field(
+        default=16384,
+        ge=4096,
+        description="Contexte maximal (tokens) demande a Ollama pour un prompt long ; un prompt "
+        "court garde le contexte par defaut du serveur (4096)",
+    )
     anthropic_api_key: str = ""
     openai_api_key: str = ""
 

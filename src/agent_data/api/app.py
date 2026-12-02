@@ -41,15 +41,27 @@ class Approval(BaseModel):
 
 
 def _dataset_csvs(data_dir: Path) -> dict[str, Path]:
-    """Jeux de donnees servis : un CSV par sous-dossier de `data/`."""
+    """Jeux de donnees servis : les CSV des sous-dossiers de `data/`.
+
+    Un dossier a un seul CSV donne un jeu du nom du dossier ; un dossier a plusieurs CSV
+    (`telco_jointure` : clients et abonnements) donne un jeu par fichier, `dossier_fichier`,
+    que le front peut selectionner ensemble pour une question qui exige une jointure.
+    """
     if not data_dir.exists():
         return {}
     found = {}
     for folder in sorted(p for p in data_dir.iterdir() if p.is_dir()):
-        csv = next(iter(sorted(folder.glob("*.csv"))), None)
-        if csv is not None:
-            found[folder.name] = csv
+        csvs = sorted(folder.glob("*.csv"))
+        if len(csvs) == 1:
+            found[folder.name] = csvs[0]
+        else:
+            found.update({f"{folder.name}_{csv.stem}": csv for csv in csvs})
     return found
+
+
+def _folder(name: str, folders: set[str]) -> str:
+    """Le dossier d'origine d'un jeu (`telco_jointure_clients` -> `telco_jointure`)."""
+    return next((f for f in sorted(folders, key=len, reverse=True) if name.startswith(f)), name)
 
 
 def create_app(
@@ -132,7 +144,9 @@ def create_app(
         for case in CASES:
             questions.setdefault(case.dataset, []).append(case.question)
         out = []
-        for name in _dataset_csvs(data_dir):
+        found = _dataset_csvs(data_dir)
+        folders = {path.parent.name for path in found.values()}
+        for name in found:
             profile = _profile(name)
             out.append(
                 {
@@ -142,7 +156,7 @@ def create_app(
                         {"name": c.name, "kind": c.kind.value, "unique": c.unique_count}
                         for c in profile.columns
                     ],
-                    "questions": questions.get(name, []),
+                    "questions": questions.get(_folder(name, folders), []),
                 }
             )
         return out

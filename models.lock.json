@@ -1,5 +1,5 @@
 {
-  "locked_at": "2026-12-01",
+  "locked_at": "2026-12-02",
   "ollama": "0.21.1",
   "roles": {
     "planner": {
@@ -28,13 +28,13 @@
     }
   },
   "golden": {
-    "passed": 51,
+    "passed": 55,
     "cases": 56,
     "by_category": {
       "agregat": 6,
-      "comparaison": 4,
-      "temporel": 4,
-      "relation": 5,
+      "comparaison": 6,
+      "temporel": 5,
+      "relation": 6,
       "classement": 6,
       "hors_perimetre": 6,
       "filtre": 5,
@@ -43,6 +43,6 @@
       "jointure": 4,
       "securite": 4
     },
-    "date": "2026-12-01"
+    "date": "2026-12-02"
   }
 }

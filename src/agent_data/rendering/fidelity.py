@@ -48,17 +48,56 @@ def _labels(tables: list[Artifact]) -> set[str]:
     }
 
 
+#: Colonnes dont les valeurs entieres sont des annees (« Year », « annee », « Order Date »).
+_YEAR_COLUMN = re.compile(r"ann[ée]e|year|date|\ban\b|exercice|period", re.IGNORECASE)
+
+
+def _table_years(tables: list[Artifact]) -> set[str]:
+    """Les annees des tables : dates ecrites en texte, ou entiers d'une colonne d'annees.
+
+    Un entier entre 1900 et 2100 n'est pas une annee par lui-meme : 2 070 circulations
+    prevues dans une table de gares en faisaient une, et un constat juste sur 2023 etait
+    ecarte (cls_tgv_gare, 01/12).
+    """
+    years: set[str] = set()
+    for t in tables:
+        payload = t.payload
+        yearish = {i for i, c in enumerate(payload.columns) if _YEAR_COLUMN.search(str(c))}  # type: ignore[union-attr]
+        for row in payload.rows:  # type: ignore[union-attr]
+            for i, v in enumerate(row):
+                if isinstance(v, str):
+                    years.update(_YEAR.findall(v))
+                elif (
+                    i in yearish
+                    and isinstance(v, int | float)
+                    and float(v).is_integer()
+                    and 1900 <= v <= 2100
+                ):
+                    years.add(str(int(v)))
+    return years
+
+
 def contradicted_findings(artifacts: list[Artifact]) -> list[Artifact]:
-    """Constats qui parlent des groupes d'une table avec des chiffres absents de cette table."""
+    """Constats qui parlent des groupes d'une table avec des chiffres absents de cette table,
+    ou qui ne citent que des annees absentes des tables.
+
+    Le second cas est un constat redige d'avance par le code, sans lien avec le calcul : sur le
+    run de 10 Go (donnees 2009-2012), « les ventes de 2018 (4 000 000 $) depassent celles de
+    2017 », recopie ensuite par la synthese. Le run d'1 Go avait deja cite « 2017 et 2018 ».
+    """
     tables = [a for a in results_only(artifacts) if a.payload.kind == "table"]
     if not tables:
         return []
-    numbers, labels = _table_numbers(tables), _labels(tables)
+    numbers, labels, years = _table_numbers(tables), _labels(tables), _table_years(tables)
     out = []
     for art in artifacts:
         if art.payload.kind != "finding":
             continue
         text = f"{art.payload.statement} {art.payload.evidence}"
+        cited = set(_YEAR.findall(text))
+        if years and cited and not cited & years:
+            out.append(art)
+            continue
         lowered = text.lower()
         if not any(re.search(rf"(?<!\w){re.escape(label)}(?!\w)", lowered) for label in labels):
             continue

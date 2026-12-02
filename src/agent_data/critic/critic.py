@@ -10,6 +10,8 @@ plus fiable que de demander son avis a un modele sur une stack trace.
 
 from __future__ import annotations
 
+import re
+
 from agent_data.llm import LLMClient, get_client
 from agent_data.llm.parsing import ParseError, extract_json
 from agent_data.schemas import AnalysisPlan, Critique, ExecutionResult, ExecutionStatus
@@ -101,6 +103,25 @@ def _judge_failure(
             ),
             replan=False,
         )
+    empty = [
+        a.title
+        for a in execution.artifacts
+        if a.payload.kind == "finding"
+        and _NAN.search(f"{a.payload.statement} {a.payload.evidence or ''}")
+    ]
+    if empty:
+        # cmp_tgv_service : filtre sur 'TGV International' au lieu de 'International', moyenne
+        # d'une selection vide, constat « nan minutes » accepte par la critique LLM.
+        return Critique(
+            is_satisfactory=False,
+            issues=[f"Un constat vaut NaN (selection vide) : {', '.join(empty)[:200]}"],
+            suggestion=(
+                "Une moyenne ou un taux NaN vient d'un filtre qui ne garde aucune ligne. Reprends "
+                "les valeurs exactes de la colonne filtree telles qu'elles figurent dans le profil "
+                "(modalites), sans prefixe, traduction ni changement de casse."
+            ),
+            replan=False,
+        )
     if not execution.artifacts:
         return Critique(
             is_satisfactory=False,
@@ -112,6 +133,9 @@ def _judge_failure(
         )
     return None
 
+
+#: Une valeur manquante ecrite dans un constat (« nan minutes », « NaN % »).
+_NAN = re.compile(r"(?<![\w.])nan(?![\w])", re.IGNORECASE)
 
 #: Au-dela de cette longueur, un fragment sans espace est presque surement une suite de
 #: valeurs de donnees recrachees par pandas, pas un message d'erreur.

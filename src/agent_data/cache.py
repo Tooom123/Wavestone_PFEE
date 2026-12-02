@@ -28,7 +28,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-CACHE_VERSION = 1
+#: A incrementer quand une correction change les reponses : une reponse fausse deja en cache
+#: serait sinon resservie telle quelle (observe le 01/12 sur le run de 10 Go). Version 2 :
+#: controles de la synthese du 01/12 (contexte, constats aux annees absentes, noms abreges).
+CACHE_VERSION = 2
 """A incrementer quand un prompt ou le contrat d'artefacts change (reponses caduques)."""
 
 #: Part de mots communs au-dela de laquelle deux questions sont candidates (indice de Jaccard).

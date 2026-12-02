@@ -46,6 +46,32 @@ def test_ollama_compte_les_tokens_et_les_durees(monkeypatch: pytest.MonkeyPatch)
     assert client.usage.load_seconds == pytest.approx(0.8)
 
 
+def test_contexte_agrandi_pour_un_long_prompt_seulement() -> None:
+    from agent_data.llm.client import context_for
+
+    assert context_for(2_000, 16384) is None  # prompt court : requete inchangee
+    assert context_for(10_000, 16384) == 8192
+    assert context_for(25_000, 16384) == 16384
+    assert context_for(200_000, 16384) == 16384  # plafond
+
+
+def test_prompt_coupe_par_ollama_est_signale(monkeypatch: pytest.MonkeyPatch) -> None:
+    sent: list[dict] = []
+
+    def fake_urlopen(request: Any, **_: Any) -> _Response:
+        sent.append(json.loads(request.data))
+        return _Response(json.dumps({"response": "ok", "prompt_eval_count": 4096}).encode())
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    client = OllamaClient(Settings(_env_file=None), model="m")
+    client.complete("court")
+    assert "num_ctx" not in sent[0]["options"]
+    assert client.truncated == 1  # 4 096 tokens lus : le contexte par defaut est plein
+    client.complete("x" * 10_000)
+    assert sent[1]["options"]["num_ctx"] == 8192
+    assert client.truncated == 1
+
+
 def test_usage_s_additionne() -> None:
     total = Usage(calls=1, prompt_tokens=10)
     total.add(Usage(calls=2, prompt_tokens=5, completion_tokens=7))

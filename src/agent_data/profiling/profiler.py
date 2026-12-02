@@ -207,10 +207,10 @@ def profile_large_csv(
     """Profile un gros CSV sans le charger en memoire.
 
     DuckDB calcule en une passe parallele, sur tout le fichier, le nombre de lignes, les
-    valeurs manquantes, les bornes, moyennes et quantiles, et la periode des dates. La
-    nature des colonnes et leurs modalites viennent d'un echantillon aleatoire (reservoir) :
-    elles servent a orienter le plan, pas a le chiffrer. Le nombre de valeurs distinctes et
-    les quantiles sont des approximations (HyperLogLog, quantiles approches).
+    valeurs manquantes, les bornes et moyennes, et la periode des dates. La nature des colonnes
+    et leurs modalites viennent d'un echantillon aleatoire (reservoir) : elles servent a
+    orienter le plan, pas a le chiffrer. Le nombre de valeurs distinctes est approche
+    (HyperLogLog). Les quantiles ne sont pas donnes : approches et non reproductibles.
     """
     import duckdb
 
@@ -269,9 +269,9 @@ def _exact(col: ColumnProfile, summary: dict | None, row_count: int) -> ColumnPr
             max=_f(summary["max"]),
             mean=_f(summary["avg"]),
             std=_f(summary["std"]),
-            p25=_f(summary["q25"]),
-            median=_f(summary["q50"]),
-            p75=_f(summary["q75"]),
+            # Pas de quantiles : ceux de SUMMARIZE sont approches et calcules en parallele, ils
+            # changeaient d'un profilage a l'autre du meme fichier (mediane du profit -1,248 puis
+            # -1,293 sur 10 Go). Le prompt, puis le code genere, changeaient avec eux.
         )
     if kind.startswith(("DATE", "TIMESTAMP")) and summary["min"] is not None:
         update["date_range"] = (str(summary["min"])[:10], str(summary["max"])[:10])
