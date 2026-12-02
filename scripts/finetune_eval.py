@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from agent_data.config import get_settings  # noqa: E402
 from agent_data.eval import golden, metrics  # noqa: E402
+from agent_data.executor.executor import ensure_imports, widen_rates  # noqa: E402
 from agent_data.llm.parsing import ParseError, extract_python  # noqa: E402
 from agent_data.sandbox import DockerSandbox, MountedDataset  # noqa: E402
 
@@ -36,7 +37,9 @@ REPORT = ROOT / "docs/fine-tuning-resultats.md"
 def score(generation: dict, case: golden.GoldenCase, sandbox: DockerSandbox) -> dict:
     files = golden.dataset_files(ROOT / "data", case.dataset)
     try:
-        code = extract_python(generation["reply"])
+        # Memes corrections deterministes que l'agent en production (imports oublies, decimales
+        # des taux) : sans elles, le 14B perdait 6 questions sur un `import pandas` oublie.
+        code = widen_rates(ensure_imports(extract_python(generation["reply"])))
     except ParseError:
         return {"ran": False, "recall": 0.0, "error": "pas de code"}
     result = sandbox.run(code, datasets=[MountedDataset(p.stem, p) for p in files])
@@ -146,7 +149,9 @@ def render(trained: dict[str, dict], scores: dict[str, list[dict]]) -> str:
         "",
         f"{n} questions du golden dataset sur `personality` et `tgv_regularite`. Même plan, même "
         "prompt, un seul essai par modèle (sans boucle de correction ni indice d'erreur). Le code "
-        "est exécuté dans le sandbox ; on compte les faits attendus présents dans ses résultats.",
+        "reçoit les mêmes corrections automatiques que dans l'agent (imports oubliés, décimales "
+        "des taux), puis il est exécuté dans le sandbox ; on compte les faits attendus présents "
+        "dans ses résultats.",
         "",
         "| Modèle | Code exécuté sans erreur | Tous les faits trouvés | Part moyenne des faits |",
         "|---|---|---|---|",
