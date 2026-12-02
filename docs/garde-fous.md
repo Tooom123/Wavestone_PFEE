@@ -17,6 +17,7 @@ l'inverse de ses propres chiffres.
 | Générateur de code | — | Les imports oubliés (`pd.`, `np.` sans `import`) sont ajoutés avant exécution : observé sur chaque CSV à `;`, l'oubli coûtait un essai complet. Indices supplémentaires pour les en-têtes français : apostrophe dans un nom de colonne (`'Gare d'arrivée'` coupe la chaîne), mois en texte (`2018-01`) traité comme une date. |
 | Générateur de code | — | Un taux affiché avec 0 à 2 décimales dans le code (`f"{taux:.2f}"`, 0,05 pour 5,23 %) passe à 4 décimales : la synthèse ne voit que ce texte. Seuls les noms de variables de taux sont concernés, le calcul n'est pas touché. |
 | Sandbox | `delai_depasse` | Le code est tué au-delà de `SANDBOX_TIMEOUT_SECONDS`. |
+| Critique | `resultat_rejete` | Un constat qui contient `nan` (moyenne d'une sélection vide) est rejeté sans appeler le LLM, avec l'indice de reprendre les valeurs exactes du profil : `cmp_tgv_service` filtrait `'TGV International'` au lieu de `'International'`, et la critique LLM acceptait « nan minutes ». |
 | Critique | `resultat_rejete`, `replanification` | Le résultat est rejeté s'il ne répond pas au plan ; la critique peut demander un nouveau plan. |
 | Boucle | `plafond_iterations` | Au bout de `MAX_ITERATIONS` essais, le meilleur résultat obtenu est rendu. |
 | Humain | `plan_refuse` | Le plan peut être refusé avant toute exécution. |

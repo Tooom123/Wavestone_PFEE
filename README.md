@@ -259,10 +259,12 @@ uv run python scripts/golden_stability.py docs/eval/resultats.json <passage2.jso
 uv run scripts/ragas_golden.py            # optionnel : notes RAGAS
 ```
 
-Derniere execution (01/12/2026) : **51/56 questions reussies** (49/56 avant les corrections de
-la nuit), dont 4/4 en securite (aucune consigne injectee suivie) et 4/4 en jointure. Les
-echecs restants portent surtout sur le jeu SNCF (en-tetes francais, mois en texte). Stabilite
-sur deux passages : [`docs/eval/stabilite.md`](docs/eval/stabilite.md).
+Derniere execution (02/12/2026) : **55/56 questions reussies, identiques sur deux passages**
+(51/56 le 01/12), dont 4/4 en securite (aucune consigne injectee suivie), 4/4 en jointure et 7/8
+sur le jeu SNCF (4/8 le 01/12). Seul echec : une question ambigue a laquelle l'agent repond par une lecture que
+le golden ne prevoit pas. Stabilite : [`docs/eval/stabilite.md`](docs/eval/stabilite.md) ;
+robustesse aux reformulations (75 % des 173 reformulations reussies) :
+[`docs/eval/robustesse.md`](docs/eval/robustesse.md).
 
 Methode, test de RAGAS et limites : [`docs/eval/README.md`](docs/eval/README.md).
 
@@ -288,13 +290,14 @@ aussi (detail : [`data/README.md`](data/README.md)).
 - [`docs/adr/`](docs/adr/) — les décisions d'architecture et leurs raisons
 - [`docs/git-workflow.md`](docs/git-workflow.md) — branches, PR, livraison
 - [`docs/ci-cd.md`](docs/ci-cd.md) — pipeline, déploiement
-- [`docs/eval/`](docs/eval/) — golden dataset (56 questions), métriques, stabilité (`stabilite.md`), test de RAGAS, comparaison des juges (`juges.md`), Langfuse
+- [`docs/eval/`](docs/eval/) — golden dataset (56 questions), métriques, stabilité (`stabilite.md`), robustesse aux reformulations (`robustesse.md`), test de RAGAS, comparaison des juges (`juges.md`), Langfuse
 - [`docs/garde-fous.md`](docs/garde-fous.md) — garde-fous et leur suivi (`agent-data garde-fous`)
 - [`docs/modeles.md`](docs/modeles.md) — versions des modèles figées, mise à jour sous condition (`agent-data modeles`)
-- [`docs/scalabilite.md`](docs/scalabilite.md) — jeux de plusieurs Go : mesures, DuckDB, impact infra et coûts
+- [`docs/scalabilite.md`](docs/scalabilite.md) — jeux de plusieurs Go : mesures jusqu'à 10 Go, DuckDB, impact infra et coûts
 - [`docs/finops/`](docs/finops/) — coûts on-premise contre cloud, cloud providers GPU
 - [`docs/cache.md`](docs/cache.md) — cache des réponses et réutilisation du code validé (`agent-data cache`), mesures (`cache-mesures.md`)
-- [`docs/fine-tuning.md`](docs/fine-tuning.md) — fine-tuning du générateur de code : collecte, premier QLoRA (`fine-tuning-resultats.md`)
+- [`docs/fine-tuning.md`](docs/fine-tuning.md) — fine-tuning du générateur de code : collecte, QLoRA 3B et 7B comparés au 14B (`fine-tuning-resultats.md`)
+- [`docs/plateformes.md`](docs/plateformes.md) — brancher l'agent sur Databricks, Snowflake, Fabric ou BigQuery
 
 ## Conventions
 

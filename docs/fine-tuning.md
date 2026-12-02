@@ -99,8 +99,8 @@ questions sur un `import pandas` oublié, ce que l'agent corrige en production.
   boucle de correction comprise) avant toute conclusion.
 - **Le format SNCF reste l'obstacle commun** : apostrophes dans les en-têtes (`'Gare d'arrivée'`
   coupe la chaîne) et mois en texte. Aucun modèle n'en a vu à l'entraînement ; dans l'agent, ce
-  sont les indices d'erreur et la boucle de correction qui les rattrapent (8/8 sur ce jeu au
-  golden du 01/12).
+  sont les indices d'erreur et la boucle de correction qui les rattrapent (7/8 sur ce jeu au
+  golden final du 02/12).
 
 **Recommandation : ne pas adopter de modèle entraîné.** Avec 155 exemples sur trois jeux, le
 fine-tuning ne bat pas le modèle de base de taille égale ou supérieure. Il redeviendrait

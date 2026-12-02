@@ -8,6 +8,7 @@ librairie de type RAGAS.*
 |---|---|
 | [`golden.json`](golden.json) | Les 56 questions et leurs réponses attendues, **figées**. C'est la vérité terrain. |
 | [`stabilite.md`](stabilite.md) | Deux passages comparés : questions stables, fragiles, en échec constant. |
+| [`robustesse.md`](robustesse.md) | Les mêmes questions reformulées : part des reformulations réussies, questions sensibles à la formulation. |
 | [`resultats.md`](resultats.md) | Les réponses de l'agent et leurs notes (produit par `run_golden.py`). |
 | `resultats.json` | Le détail brut, **local uniquement** : il contient des extraits de données (non versionné). |
 | [`src/agent_data/eval/golden.py`](../../src/agent_data/eval/golden.py) | Les questions et le calcul pandas de chaque réponse attendue. |
@@ -21,6 +22,7 @@ uv run python scripts/build_golden.py --check   # golden.json correspond-il enco
 uv run python scripts/download_data.py          # les 7 jeux, dont 2 dérivés localement
 uv run python scripts/run_golden.py             # l'agent répond aux 56 questions (~75 min)
 uv run scripts/ragas_golden.py                  # optionnel : notes RAGAS (~10 min)
+uv run python scripts/golden_robustesse.py --rejouer   # optionnel : 173 reformulations (~3 h)
 uv run python scripts/run_golden.py --rapport   # régénère resultats.md avec les notes RAGAS
 ```
 
@@ -168,11 +170,21 @@ les deux « Non » à contresens sont désormais comptés comme des échecs), pu
 | Avec trois consignes globales ajoutées aux prompts | 42/56 | Retirées : elles déplaçaient d'autres questions (voir Limites) |
 | **Final** (corrections ciblées seulement) | **51/56** | `flt_tgv_montparnasse` et `qlt_bank_doublons` corrigés, aucune régression |
 
-Échecs restants : `cmp_bank_contact` (le taux sur fixe arrondi à 0,05 pour 5,23 %),
-`cmp_tgv_service` (le code filtre « TGV national » au lieu de « National »),
-`tmp_tgv_annulations` (taux justes calculés, synthèse qui n'en cite qu'un), `rel_tgv_duree`
-(corrélation calculée à un autre niveau d'agrégation) et `amb_tgv_fiabilite` (« Paris » sans
-préciser la gare). Quatre sur cinq portent sur le jeu SNCF.
+Les cinq échecs de ce passage final ont été analysés le 01/12 au soir :
+
+| Question | Cause | Correction |
+|---|---|---|
+| `cmp_bank_contact` | Le code affichait les taux avec 2 décimales (0,05 pour 5,23 %) | Taux affichés avec 4 décimales dans le code généré |
+| `tmp_tgv_annulations` | Ollama coupait sans erreur le prompt de synthèse (31 000 caractères, au-delà de 4 096 tokens) : la question n'arrivait plus au modèle | Contexte agrandi pour les seuls prompts longs ; cellules de texte coupées à 80 caractères |
+| `cmp_tgv_service`, `rel_tgv_duree` | Le planificateur prenait « Retard moyen des trains en retard » pour « le retard moyen » ; puis un filtre sur `'TGV International'` (valeur inexistante) donnait « nan minutes », accepté par la critique | Note sur les colonnes proches, au seul jeu concerné ; constat `nan` rejeté sans LLM |
+| `amb_tgv_fiabilite` | « Paris » au lieu de « PARIS LYON » | Nom abrégé : réécriture |
+
+Rejouées ensemble, les 8 questions SNCF passent toutes (contre 4 sur 8). Passages complets :
+
+| Passage (02/12) | Réussies | Remarque |
+|---|---|---|
+| Deux passages avec ces corrections | 54/56 et 54/56 | `cls_tgv_gare` : notre propre contrôle des constats a écarté un constat juste (un total de 2 070 circulations pris pour une année) ; corrigé |
+| **Deux passages finaux** | **55/56 et 55/56** | Aucune question fragile ; nouvelle référence dans `models.lock.json`. Seul échec : `amb_tgv_fiabilite`, qui classe les liaisons par volume de perturbations (annulations et retards de plus de 30 min) plutôt que par taux : une troisième lecture défendable de « la moins fiable », que le golden ne prévoit pas. |
 
 **Corrections apportées au golden dataset après le premier passage.** Relire les échecs a montré
 trois défauts de l'évaluation, corrigés et testés (le premier passage, re-noté, passe de 15 à
@@ -330,6 +342,18 @@ expérience Langfuse.
   Conséquences retenues : une consigne globale ne s'adopte qu'après un passage complet ; une
   correction ciblée se déclenche seulement sur son cas (une relance du planificateur pour les
   seules questions de qualité refusées, un indice seulement après l'erreur qu'il explique).
+- **Le résultat d'une question peut dépendre des questions qui la précèdent.** `cls_tgv_gare` et
+  `amb_tgv_fiabilite` réussissaient dans un lot des 8 questions SNCF, puis échouaient dans le
+  passage complet, sur un plan différent pour un prompt identique. Deux passages complets, dans
+  le même ordre, restent identiques. Cause probable : le serveur réutilise le début des prompts
+  précédents (cache), ce qui modifie légèrement les calculs du GPU. Un score se compare donc à un
+  score obtenu dans les mêmes conditions (même ordre, mêmes questions).
+- **Robustesse aux reformulations : 129 reformulations réussies sur 173 (75 %)**
+  ([`robustesse.md`](robustesse.md)), à la collecte comme au rejeu avec le code final, mais pas
+  sur les mêmes questions (comparaisons 13 → 17 sur 24, relations 16 → 13). Une partie des échecs
+  vient de reformulations qui changent la question (« quel niveau de remise maximise le
+  profit ? » n'est plus une corrélation) : ce taux est un plancher. Les questions ambiguës
+  (4/12) le sont encore plus une fois reformulées.
 - **La modélisation n'est pas couverte** : une classification ou un clustering n'ont pas de
   réponse unique à figer. Les trois cas historiques (`scripts/run_eval.py`) restent l'épreuve
   de ces familles.

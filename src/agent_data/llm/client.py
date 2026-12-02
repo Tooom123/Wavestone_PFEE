@@ -139,18 +139,19 @@ class OllamaClient:
 
     def complete(self, prompt: str, *, system: str = "") -> str:
         """Interroge le modele et retourne sa reponse textuelle."""
-        body = {
+        options: dict[str, float | int] = {"temperature": self.settings.llm_temperature}
+        context = context_for(len(prompt) + len(system), self.settings.llm_max_context)
+        if context:
+            options["num_ctx"] = context
+        body: dict[str, object] = {
             "model": self.model,
             "prompt": prompt,
             "stream": False,
             "keep_alive": self.settings.llm_keep_alive,
-            "options": {"temperature": self.settings.llm_temperature},
+            "options": options,
         }
         if system:
             body["system"] = system
-        context = context_for(len(prompt) + len(system), self.settings.llm_max_context)
-        if context:
-            body["options"]["num_ctx"] = context
 
         request = urllib.request.Request(  # noqa: S310  # nosec B310 - schema http(s) valide par Settings
             f"{self.settings.llm_base_url}/api/generate",
