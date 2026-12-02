@@ -20,9 +20,13 @@ const NAMES: Record<string, string> = {
   replanification: "Nouveau plan demandé",
   plafond_iterations: "Plafond d'itérations atteint",
   plan_refuse: "Plan refusé",
-  constat_contredit: "Constat contredit par une table, écarté",
+  constat_contredit: "Constat contredit par les tables (chiffres ou années), écarté",
   chiffre_non_etaye: "Chiffre absent des résultats, réponse réécrite",
   chiffre_signale: "Chiffre non vérifié, signalé dans la réponse",
+  conclusion_contredite: "Oui/non à contresens des chiffres, réponse réécrite",
+  conclusion_signalee: "Sens de la conclusion à vérifier, signalé dans la réponse",
+  reponse_sans_chiffre: "Réponse sans aucun chiffre, réécrite",
+  libelle_abrege: "Nom abrégé (« Paris » pour « PARIS LYON »), réponse réécrite",
 };
 
 /** Les garde-fous déclenchés pendant le run, dans l'ordre : le chemin qui mène au résultat. */

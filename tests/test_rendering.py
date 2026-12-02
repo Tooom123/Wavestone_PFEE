@@ -54,6 +54,24 @@ def test_description_tronque_les_grandes_tables() -> None:
     assert text.count("\n  ") < 20
 
 
+def test_description_coupe_les_longs_textes() -> None:
+    # Les commentaires libres du jeu SNCF (recits d'incidents) noyaient la question.
+    story = "le 3 : un TGV heurte un sanglier " * 30
+    art = [
+        Artifact(
+            id="a",
+            step_id="s1",
+            title="T",
+            payload=Table(columns=["gare", "commentaire", "retard"],
+                          rows=[["PARIS LYON", story, 12.5]]),
+        )
+    ]  # fmt: skip
+    text = describe_artifacts(art)
+    assert "PARIS LYON" in text and "12.5" in text
+    assert "sanglier" in text and "…" in text
+    assert len(text) < 250
+
+
 def test_figure_decrite_sans_son_contenu() -> None:
     art = [Artifact(id="f", step_id="s1", title="Courbe", payload=Figure(spec={"data": [1] * 500}))]
     text = describe_artifacts(art)
@@ -141,3 +159,36 @@ def test_artefact_stocke_conserve_les_identifiants() -> None:
     )
     report = Report.build(_plan(), [artifact], "Synthese.")
     assert "0001-ABCDE" in report.to_json()
+
+
+def _route_artifacts() -> list[Artifact]:
+    return [
+        Artifact(
+            id="t",
+            step_id="s1",
+            title="Taux par liaison",
+            payload=Table(columns=["depart", "arrivee", "taux"],
+                          rows=[["ITALIE", "PARIS LYON", 0.22], ["NANTES", "PARIS EST", 0.1]]),
+        ),
+        Artifact(
+            id="f",
+            step_id="s1",
+            title="Constat",
+            payload=Finding(statement="La liaison la moins fiable va de ITALIE a PARIS LYON",
+                            evidence="taux 22 %"),
+        ),
+    ]  # fmt: skip
+
+
+def test_nom_abrege_est_reecrit() -> None:
+    from agent_data.rendering.synthesis import shortened_labels
+
+    arts = _route_artifacts()
+    assert shortened_labels("La liaison Italie - Paris est la pire (0.22).", arts) == ["PARIS LYON"]
+    assert shortened_labels("Italie - Paris Lyon (0.22).", arts) == []
+    assert shortened_labels("Aucune gare citee (0.22).", arts) == []
+    llm = FakeLLM(["La liaison Italie - Paris est la pire : 0.22.",
+                   "La liaison Italie - Paris Lyon est la pire : 0.22."])  # fmt: skip
+    out = synthesize(_plan(), arts, client=llm)  # type: ignore[arg-type]
+    assert "Paris Lyon" in out
+    assert "PARIS LYON" in llm.prompts[1]

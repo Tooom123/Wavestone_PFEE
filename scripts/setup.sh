@@ -27,7 +27,7 @@ for arg in "$@"; do
       cat <<'USAGE'
 Usage : ./scripts/setup.sh [options]
 
-  --skip-model    N'installe pas le modele LLM local (~9 Go)
+  --skip-model    N'installe pas les modeles LLM locaux (~19 Go)
   --skip-data     Ne telecharge pas les jeux de donnees
   --skip-docker   Ne construit pas l'image du sandbox
   -h, --help      Affiche cette aide
@@ -65,12 +65,21 @@ else
   ok ".env cree depuis .env.example"
 fi
 
-# --- 4. Modele LLM local ----------------------------------------------------
-step "Modele de langage local"
-MODEL="$(grep -E '^LLM_MODEL=' .env | cut -d= -f2- | tr -d '"' || true)"
-MODEL="${MODEL:-qwen2.5-coder:14b}"
+# --- 4. Modeles LLM locaux --------------------------------------------------
+step "Modeles de langage locaux"
+# Un modele par role (README, « Un modele par tache ») : on telecharge chacun d'eux, pas
+# seulement LLM_MODEL. Avec le .env par defaut : qwen2.5-coder:14b et gemma4:e4b (~19 Go).
+env_value() { grep -E "^$1=" .env | cut -d= -f2- | tr -d '"' || true; }
+DEFAULT_MODEL="$(env_value LLM_MODEL)"
+DEFAULT_MODEL="${DEFAULT_MODEL:-qwen2.5-coder:14b}"
+MODELS=""
+for role in PLANNER_MODEL CODER_MODEL CRITIC_MODEL SYNTHESIS_MODEL; do
+  value="$(env_value "$role")"
+  MODELS="$MODELS ${value:-$DEFAULT_MODEL}"
+done
+MODELS="$(echo "$MODELS" | tr ' ' '\n' | sed '/^$/d' | sort -u | tr '\n' ' ')"
 if [ "$SKIP_MODEL" = "1" ]; then
-  warn "ignore (--skip-model) — modele attendu : $MODEL"
+  warn "ignore (--skip-model) — modeles attendus : $MODELS"
 elif ! command -v ollama >/dev/null 2>&1; then
   warn "Ollama absent : installation…"
   if curl -fsSL https://ollama.com/install.sh | sh; then
@@ -91,17 +100,21 @@ if [ "$SKIP_MODEL" != "1" ] && command -v ollama >/dev/null 2>&1; then
       sleep 1
     done
   fi
-  if ollama list 2>/dev/null | grep -q "^${MODEL%%:*}"; then
-    ok "modele $MODEL deja present"
-  else
-    warn "telechargement de $MODEL (~9 Go, cela peut etre long)…"
-    if ollama pull "$MODEL"; then
-      ok "modele $MODEL pret"
+  for MODEL in $MODELS; do
+    if ollama list 2>/dev/null | awk '{print $1}' | grep -qx "$MODEL"; then
+      ok "modele $MODEL deja present"
     else
-      err "echec du telechargement de $MODEL"
-      WARNINGS=$((WARNINGS+1))
+      warn "telechargement de $MODEL (plusieurs Go, cela peut etre long)…"
+      if ollama pull "$MODEL"; then
+        ok "modele $MODEL pret"
+      else
+        err "echec du telechargement de $MODEL"
+        WARNINGS=$((WARNINGS+1))
+      fi
     fi
-  fi
+  done
+  # Versions figees (docs/modeles.md) : un tag Ollama peut changer de contenu.
+  uv run agent-data modeles verifier || warn "versions des modeles differentes de models.lock.json (voir docs/modeles.md)"
 fi
 
 # --- 5. Sandbox Docker ------------------------------------------------------
@@ -151,7 +164,8 @@ fi
 cat <<'NEXT'
 
 Pour demarrer :
-  uv run streamlit run src/agent_data/ui/app.py   # interface
-  uv run agent-data --help                        # ligne de commande
+  uv run agent-data serve                         # API (port 8000), puis :
+  cd web && npm install && npm run dev            # interface web (port 3000)
+  uv run agent-data ask "..." -d data/superstore/superstore.csv   # ligne de commande
   uv run pytest                                   # tests
 NEXT

@@ -77,3 +77,9 @@ question piège, réutilisation de code) : [`cache-mesures.md`](cache-mesures.md
   déjà au premier essai sans exemple : il n'y a rien à gagner. La réutilisation n'a pas dégradé
   les réponses (trois sur trois justes). Son intérêt reste à montrer sur des questions qui
   demandent plusieurs essais.
+- **Une réponse fausse non signalée reste servie.** Le 01/12, un run sur 10 Go a mis en cache
+  une réponse qui reprenait un constat inventé (« ventes 2018 ») : aucun garde-fou ne l'avait
+  signalé à ce moment-là. Une fois le garde-fou ajouté, la même question renvoyait encore
+  l'ancienne réponse, depuis le cache. Règle retenue : `CACHE_VERSION` (`src/agent_data/cache.py`)
+  est incrémenté à chaque correction qui change les réponses, ce qui invalide tout le cache ; en
+  démonstration, `uv run agent-data cache vider` fait de même.

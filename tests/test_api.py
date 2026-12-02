@@ -139,3 +139,16 @@ def test_garde_fous_remontes_et_journalises(
     assert any(e["kind"] == "guardrail" for e in events)
     [line] = log.read_text().splitlines()
     assert json.loads(line)["outcome"] == "repondu"
+
+
+def test_un_dossier_a_plusieurs_csv_donne_un_jeu_par_fichier(tmp_path: Path) -> None:
+    from agent_data.api.app import _dataset_csvs
+
+    (tmp_path / "ventes").mkdir()
+    (tmp_path / "ventes" / "ventes.csv").write_text("a\n1\n")
+    (tmp_path / "jointure").mkdir()
+    for stem in ("clients", "abonnements"):
+        (tmp_path / "jointure" / f"{stem}.csv").write_text("id\n1\n")
+    assert sorted(_dataset_csvs(tmp_path)) == [
+        "jointure_abonnements", "jointure_clients", "ventes"
+    ]  # fmt: skip

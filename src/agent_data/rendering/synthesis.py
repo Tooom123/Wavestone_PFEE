@@ -63,8 +63,22 @@ Ta reponse precedente :
 Elle ne cite aucun chiffre des resultats ci-dessus. Reecris-la : reponds a la question posee en \
 3 a 6 phrases, en citant les chiffres cles des resultats."""
 
+_LABELS = """
+
+Ta reponse precedente :
+{answer}
+
+Elle abrege des noms qui figurent dans les resultats : {labels}. Reecris-la en recopiant ces \
+noms en entier, tels qu'ils apparaissent dans les resultats."""
+
 _UNVERIFIED = " (Chiffres non retrouves dans les resultats, a verifier : {claims}.)"
 
+
+#: Au-dela de cette longueur, une cellule de texte est coupee : les commentaires libres
+#: (recits d'incidents du jeu SNCF, plusieurs centaines de caracteres) noyaient la question
+#: dans le contexte de la synthese. Ce sont aussi des donnees non fiables : moins il en entre
+#: dans le prompt, moins une consigne cachee a de place.
+_MAX_CELL_CHARS = 80
 
 #: Au-dela de cette proportion de valeurs distinctes, une colonne texte est suspecte.
 _IDENTIFIER_RATIO = 0.9
@@ -114,10 +128,16 @@ def summarize_for_llm(payload, *, max_rows: int) -> tuple[list[str], list[list],
 
     kept: list[list] = []
     for row in rows[:max_rows]:
-        kept.append(
-            ["<identifiant masque>" if i in masked_indices else v for i, v in enumerate(row)]
-        )
+        mask = "<identifiant masque>"
+        kept.append([mask if i in masked_indices else _short(v) for i, v in enumerate(row)])
     return columns, kept, note
+
+
+def _short(value: object) -> object:
+    """Coupe une cellule de texte trop longue ; les autres valeurs passent telles quelles."""
+    if isinstance(value, str) and len(value) > _MAX_CELL_CHARS:
+        return " ".join(value[:_MAX_CELL_CHARS].split()) + "…"
+    return value
 
 
 def describe_artifacts(artifacts: list[Artifact], *, max_rows: int = 12) -> str:
@@ -205,6 +225,13 @@ def synthesize(
         if trace is not None:
             trace.block("synthesis", "reponse_sans_chiffre", first_sentence(answer)[:200])
         answer = client.complete(prompt + _NO_NUMBER.format(answer=answer), system=SYSTEM_PROMPT)
+    shortened = shortened_labels(answer, artifacts)
+    if shortened:
+        # « ITALIE et PARIS LYON » devenu « Italie et Paris » : la gare n'est plus la bonne.
+        if trace is not None:
+            trace.block("synthesis", "libelle_abrege", ", ".join(shortened))
+        retry = prompt + _LABELS.format(answer=answer, labels=", ".join(shortened))
+        answer = client.complete(retry, system=SYSTEM_PROMPT)
     claims = unsupported_claims(answer, artifacts, context)
     if not claims:
         return answer
@@ -219,6 +246,33 @@ def synthesize(
             trace.block("synthesis", "chiffre_signale", ", ".join(claims))
         answer = answer.rstrip() + _UNVERIFIED.format(claims=", ".join(claims))
     return answer
+
+
+def shortened_labels(answer: str, artifacts: list[Artifact]) -> list[str]:
+    """Les noms en plusieurs mots d'un constat que la reponse n'a gardes qu'en partie.
+
+    Un nom est une valeur texte d'une table (« PARIS LYON ») citee par un constat. Il est
+    abrege quand la reponse en cite le premier mot mais pas le nom entier.
+    """
+    cells = {
+        value
+        for art in artifacts
+        if art.payload.kind == "table"
+        for row in art.payload.rows
+        for value in row
+        if isinstance(value, str) and 1 < len(value.split()) <= 5 and len(value) <= 40
+    }
+    said = words(answer)
+    out: list[str] = []
+    for art in artifacts:
+        if art.payload.kind != "finding":
+            continue
+        statement = words(art.payload.statement)
+        for label in sorted(cells):
+            name = words(label)
+            if name in statement and name not in said and f" {name.split()[0]} " in said:
+                out.append(label)
+    return sorted(set(out))
 
 
 # ------------------------------------------------------------- sens de la conclusion

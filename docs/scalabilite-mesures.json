@@ -156,6 +156,232 @@
       "size_gb": 0.11,
       "rows": 4611051,
       "csv_size_gb": 1.0
+    },
+    {
+      "task": "profil_pandas",
+      "seconds": 243.51,
+      "peak_mb": 6835,
+      "fits_sandbox": false,
+      "ok": true,
+      "result": "11489832",
+      "error": "",
+      "size_gb": 2.5,
+      "rows": 11489832
+    },
+    {
+      "task": "profil_duckdb",
+      "seconds": 11.06,
+      "peak_mb": 1874,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "\u2588\u2588\u2588\u258f (00:00:06.84 elapsed)     \n11489832",
+      "error": "",
+      "size_gb": 2.5,
+      "rows": 11489832
+    },
+    {
+      "task": "agregat_pandas_complet",
+      "seconds": 23.79,
+      "peak_mb": 6813,
+      "fits_sandbox": false,
+      "ok": true,
+      "result": "5088910563.216",
+      "error": "",
+      "size_gb": 2.5,
+      "rows": 11489832
+    },
+    {
+      "task": "agregat_pandas_usecols",
+      "seconds": 10.39,
+      "peak_mb": 1508,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "5088910563.216",
+      "error": "",
+      "size_gb": 2.5,
+      "rows": 11489832
+    },
+    {
+      "task": "demarrage_python",
+      "seconds": 0.01,
+      "peak_mb": 13,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "0",
+      "error": "",
+      "size_gb": 2.5,
+      "rows": 11489832
+    },
+    {
+      "task": "agregat_duckdb_2_coeurs",
+      "seconds": 2.28,
+      "peak_mb": 257,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "00:02.06 elapsed)     \n5088910563.216005",
+      "error": "",
+      "size_gb": 2.5,
+      "rows": 11489832
+    },
+    {
+      "task": "agregat_duckdb_parquet_2_coeurs",
+      "seconds": 0.12,
+      "peak_mb": 70,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "5088910563.216",
+      "error": "",
+      "size_gb": 0.274,
+      "rows": 11489832,
+      "csv_size_gb": 2.5
+    },
+    {
+      "task": "profil_pandas",
+      "skipped": true,
+      "estimated_mb": 14769,
+      "ok": false,
+      "fits_sandbox": false,
+      "size_gb": 5.0,
+      "rows": 22887275
+    },
+    {
+      "task": "profil_duckdb",
+      "seconds": 19.89,
+      "peak_mb": 1897,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "\u2588\u2588\u2588\u258f (00:00:13.12 elapsed)     \n22887275",
+      "error": "",
+      "size_gb": 5.0,
+      "rows": 22887275
+    },
+    {
+      "task": "agregat_pandas_complet",
+      "skipped": true,
+      "estimated_mb": 14639,
+      "ok": false,
+      "fits_sandbox": false,
+      "size_gb": 5.0,
+      "rows": 22887275
+    },
+    {
+      "task": "agregat_pandas_usecols",
+      "seconds": 19.24,
+      "peak_mb": 2885,
+      "fits_sandbox": false,
+      "ok": true,
+      "result": "10136901523.95",
+      "error": "",
+      "size_gb": 5.0,
+      "rows": 22887275
+    },
+    {
+      "task": "demarrage_python",
+      "seconds": 0.01,
+      "peak_mb": 13,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "0",
+      "error": "",
+      "size_gb": 5.0,
+      "rows": 22887275
+    },
+    {
+      "task": "agregat_duckdb_2_coeurs",
+      "seconds": 4.35,
+      "peak_mb": 256,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "00:04.20 elapsed)     \n10136901523.94679",
+      "error": "",
+      "size_gb": 5.0,
+      "rows": 22887275
+    },
+    {
+      "task": "agregat_duckdb_parquet_2_coeurs",
+      "seconds": 0.27,
+      "peak_mb": 72,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "10136901523.9468",
+      "error": "",
+      "size_gb": 0.545,
+      "rows": 22887275,
+      "csv_size_gb": 5.0
+    },
+    {
+      "task": "profil_pandas",
+      "skipped": true,
+      "estimated_mb": 29533,
+      "ok": false,
+      "fits_sandbox": false,
+      "size_gb": 10.0,
+      "rows": 45673762
+    },
+    {
+      "task": "profil_duckdb",
+      "seconds": 33.56,
+      "peak_mb": 1753,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "\u2588\u2588\u2588\u258f (00:00:25.38 elapsed)     \n45673762",
+      "error": "",
+      "size_gb": 10.0,
+      "rows": 45673762
+    },
+    {
+      "task": "agregat_pandas_complet",
+      "skipped": true,
+      "estimated_mb": 29273,
+      "ok": false,
+      "fits_sandbox": false,
+      "size_gb": 10.0,
+      "rows": 45673762
+    },
+    {
+      "task": "agregat_pandas_usecols",
+      "seconds": 38.78,
+      "peak_mb": 5343,
+      "fits_sandbox": false,
+      "ok": true,
+      "result": "20229163481.556",
+      "error": "",
+      "size_gb": 10.0,
+      "rows": 45673762
+    },
+    {
+      "task": "demarrage_python",
+      "seconds": 0.02,
+      "peak_mb": 13,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "0",
+      "error": "",
+      "size_gb": 10.0,
+      "rows": 45673762
+    },
+    {
+      "task": "agregat_duckdb_2_coeurs",
+      "seconds": 10.41,
+      "peak_mb": 254,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "0:10.18 elapsed)     \n20229163481.563877",
+      "error": "",
+      "size_gb": 10.0,
+      "rows": 45673762
+    },
+    {
+      "task": "agregat_duckdb_parquet_2_coeurs",
+      "seconds": 0.47,
+      "peak_mb": 84,
+      "fits_sandbox": true,
+      "ok": true,
+      "result": "20229163481.563873",
+      "error": "",
+      "size_gb": 1.087,
+      "rows": 45673762,
+      "csv_size_gb": 10.0
     }
   ]
 }

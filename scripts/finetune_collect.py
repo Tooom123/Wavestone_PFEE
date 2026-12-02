@@ -68,6 +68,34 @@ def _done() -> set[str]:
     return {json.loads(line)["question"] for line in OUT.read_text().splitlines() if line}
 
 
+def run_question(stage1: Stage1, case: golden.GoldenCase, question: str, csv: Path) -> dict:
+    """Fait repondre l'agent a une formulation de la question et la note avec les faits du cas."""
+    started, trace = time.monotonic(), RunTrace()
+    answer, state, error = "", None, ""
+    try:
+        state = stage1.run(question, [csv], approve_plan=lambda _: True, trace=trace)
+        if state.plan is not None and state.plan.answerable:
+            answer = synthesize(
+                state.plan, state.artifacts, client=stage1.clients["synthesis"],
+                trace=trace, verifier=stage1.clients["critic"],
+            )  # fmt: skip
+    except Exception as exc:  # noqa: BLE001 - une reformulation en echec est ignoree
+        error = f"{type(exc).__name__}: {exc}"
+    score = metrics.score_case(case, answer, state.artifacts if state else [])
+    return {
+        "case": case.id,
+        "dataset": case.dataset,
+        "question": question,
+        "passed": score.passed and not error,
+        "score": asdict(score),
+        "seconds": round(time.monotonic() - started, 1),
+        "iterations": state.iteration if state else 0,
+        "plan": state.plan.model_dump(mode="json") if state and state.plan else None,
+        "code": (state.code or "") if state else "",
+        "error": error,
+    }
+
+
 def stats() -> int:
     rows = [json.loads(line) for line in OUT.read_text().splitlines()] if OUT.exists() else []
     kept = [r for r in rows if r["passed"]]
@@ -113,30 +141,7 @@ def main(argv: list[str] | None = None) -> int:
         for question in variants:
             if question in done:
                 continue
-            started, trace = time.monotonic(), RunTrace()
-            answer, state, error = "", None, ""
-            try:
-                state = stage1.run(question, [csv], approve_plan=lambda _: True, trace=trace)
-                if state.plan is not None and state.plan.answerable:
-                    answer = synthesize(
-                        state.plan, state.artifacts, client=stage1.clients["synthesis"],
-                        trace=trace, verifier=stage1.clients["critic"],
-                    )  # fmt: skip
-            except Exception as exc:  # noqa: BLE001 - une reformulation en echec est ignoree
-                error = f"{type(exc).__name__}: {exc}"
-            score = metrics.score_case(case, answer, state.artifacts if state else [])
-            row = {
-                "case": case.id,
-                "dataset": case.dataset,
-                "question": question,
-                "passed": score.passed and not error,
-                "score": asdict(score),
-                "seconds": round(time.monotonic() - started, 1),
-                "iterations": state.iteration if state else 0,
-                "plan": state.plan.model_dump(mode="json") if state and state.plan else None,
-                "code": (state.code or "") if state else "",
-                "error": error,
-            }
+            row = run_question(stage1, case, question, csv)
             with OUT.open("a") as f:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
             mark = "ok " if row["passed"] else "KO "

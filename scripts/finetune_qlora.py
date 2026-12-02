@@ -1,14 +1,15 @@
-"""Premier entrainement QLoRA du generateur de code, et generation sur les questions reservees.
+"""Entrainement QLoRA du generateur de code, et generation sur les questions reservees.
 
-    .agent_data/qlora-venv/bin/python scripts/finetune_qlora.py            # ~15 min
-    .agent_data/qlora-venv/bin/python scripts/finetune_qlora.py --epochs 3
+    .agent_data/qlora-venv/bin/python scripts/finetune_qlora.py            # 3B, ~15 min
     .agent_data/qlora-venv/bin/python scripts/finetune_qlora.py --generation-seule
+    .agent_data/qlora-venv/bin/python scripts/finetune_qlora.py --base 7b  # 7B, ~40 min
+    .agent_data/qlora-venv/bin/python scripts/finetune_qlora.py --base 7b --generation-seule
 
 Environnement a part (torch, transformers, peft, trl, bitsandbytes) : ces dependances, plusieurs
 Go, n'ont pas leur place dans celles de l'agent. Installation : docs/fine-tuning.md.
 
-1. Charge `Qwen2.5-Coder-3B-Instruct` quantifie en 4 bits. Le 7B demande environ 12 Go de
-   disque de plus que le poste n'en a (docs/fine-tuning.md) ; le 3B valide la chaine complete.
+1. Charge `Qwen2.5-Coder-3B-Instruct` ou `-7B-Instruct`, quantifie en 4 bits (5,5 Go de
+   disque pour le 7B). Resultats dans .agent_data/finetune/qlora (3B) ou qlora-7b.
 2. Entraine un adaptateur LoRA sur `.agent_data/finetune/coder.jsonl` (scripts/finetune_data.py),
    la perte ne portant que sur la reponse (le code), pas sur le prompt.
 3. Genere, pour chaque prompt de `.agent_data/finetune/evaluation.jsonl` (jeux jamais vus a
@@ -28,7 +29,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / ".agent_data/finetune"
-BASE = "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+BASES = {
+    "3b": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+    "7b": "unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit",
+}
+BASE = BASES["3b"]
 RESPONSE_TEMPLATE = "<|im_start|>assistant\n"
 
 
@@ -156,6 +161,7 @@ def generate(prompts: list[dict], adapter: Path | None) -> list[dict]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", choices=sorted(BASES), default="3b", help="Taille du modele")
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--data", default=str(WORK / "coder.jsonl"))
     parser.add_argument("--evaluation", default=str(WORK / "evaluation.jsonl"))
@@ -165,10 +171,12 @@ def main() -> int:
         help="Reprend l'adaptateur deja entraine (la generation tourne dans un processus neuf)",
     )
     args = parser.parse_args()
+    global BASE  # noqa: PLW0603 - lu par train() et generate()
+    BASE = BASES[args.base]
 
     unload_ollama()
     examples, prompts = load(Path(args.data)), load(Path(args.evaluation))
-    run = WORK / "qlora"
+    run = WORK / ("qlora" if args.base == "3b" else f"qlora-{args.base}")
     run.mkdir(parents=True, exist_ok=True)
     if args.generation_seule:
         stats = json.loads((run / "train.json").read_text())

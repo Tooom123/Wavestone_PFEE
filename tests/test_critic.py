@@ -57,6 +57,21 @@ def test_absence_d_artefact_rejetee() -> None:
     assert not critique.is_satisfactory
 
 
+def test_constat_nan_rejete_sans_appeler_le_llm() -> None:
+    """cmp_tgv_service : filtre sur une modalite inexistante, constat « nan minutes »."""
+    nan = Artifact(id="a", step_id="s2", title="Retard international",
+                   payload=Finding(statement="Le retard moyen est de nan minutes"))  # fmt: skip
+    result = ExecutionResult(status=ExecutionStatus.SUCCESS, artifacts=[nan])
+    critique = review(_plan(), result, client=FakeLLM([]))
+    assert not critique.is_satisfactory
+    assert "modalites" in critique.suggestion
+    ok = Artifact(id="b", step_id="s2", title="T",
+                  payload=Finding(statement="Financement : 12,5 minutes de retard"))  # fmt: skip
+    verdict = review(_plan(), ExecutionResult(status=ExecutionStatus.SUCCESS, artifacts=[ok]),
+                     client=FakeLLM(['{"is_satisfactory": true, "issues": []}']))  # fmt: skip
+    assert verdict.is_satisfactory
+
+
 def test_critique_illisible_accepte_le_resultat() -> None:
     """Un critique qui ne repond pas correctement ne doit pas bloquer le run."""
     execution = ExecutionResult(status=ExecutionStatus.SUCCESS, artifacts=[_artifact()])
