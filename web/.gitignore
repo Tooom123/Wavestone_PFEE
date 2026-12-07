@@ -4,3 +4,5 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 .env*.local
+# Ecrit a chaque lancement par `next dev` (consignes pour agents de code) : non versionne.
+AGENTS.md
