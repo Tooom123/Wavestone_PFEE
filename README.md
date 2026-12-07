@@ -292,7 +292,7 @@ aussi (detail : [`data/README.md`](data/README.md)).
 - [`docs/scalabilite.md`](docs/scalabilite.md) — jeux de plusieurs Go : mesures jusqu'à 10 Go, DuckDB, impact infra et coûts
 - [`docs/finops/`](docs/finops/) — coûts on-premise contre cloud, cloud providers GPU
 - [`docs/cache.md`](docs/cache.md) — cache des réponses et réutilisation du code validé (`agent-data cache`), mesures (`cache-mesures.md`)
-- [`docs/fine-tuning.md`](docs/fine-tuning.md) — fine-tuning du générateur de code : collecte, QLoRA 3B et 7B comparés au 14B (`fine-tuning-resultats.md`)
+- [`docs/fine-tuning.md`](docs/fine-tuning.md) — fine-tuning du générateur de code : collecte, QLoRA 3B, 7B et 14B, aucun gain à adopter (`fine-tuning-resultats.md`)
 - [`docs/plateformes.md`](docs/plateformes.md) — brancher l'agent sur Databricks, Snowflake, Fabric ou BigQuery
 
 ## Conventions
