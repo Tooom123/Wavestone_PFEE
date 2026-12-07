@@ -1,6 +1,6 @@
 """Note le code genere par le modele de base et par le modele entraine (QLoRA).
 
-    uv run python scripts/finetune_eval.py      # apres scripts/finetune_qlora.py (3B et/ou 7B)
+    uv run python scripts/finetune_eval.py      # apres scripts/finetune_qlora.py (3B, 7B et/ou 14B)
     uv run python scripts/finetune_eval.py --ollama ""   # sans le modele de production
 
 Chaque code est execute dans le sandbox de l'agent (Docker, sans reseau) sur le jeu de la
@@ -53,7 +53,7 @@ def score(generation: dict, case: golden.GoldenCase, sandbox: DockerSandbox) -> 
     return {"ran": result.ok, "recall": best, "error": "" if result.ok else result.stderr[-200:]}
 
 
-RUNS = {"3B": WORK / "qlora", "7B": WORK / "qlora-7b"}
+RUNS = {"3B": WORK / "qlora", "7B": WORK / "qlora-7b", "14B": WORK / "qlora-14b"}
 
 
 def generate_ollama(model: str, prompts: list[dict]) -> list[dict]:
