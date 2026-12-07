@@ -1,9 +1,5 @@
 # Agent Data
 
-![Une question posee dans le front : choix du jeu, plan valide par l'humain, code execute dans le sandbox, reponse chiffree et cout du run](docs/img/demo.gif)
-
-*Run reel sur `telco_churn`, modeles locaux, phase d'execution acceleree (56 s de calcul).*
-
 Systeme d'**IA agentique pour l'analyse de donnees**. Entree : une **question metier en
 langage naturel** posee par un decideur, et un ou plusieurs **jeux de donnees CSV**.
 Sortie : une **reponse analytique** (statistiques, ML, restitution) obtenue en suivant une
@@ -30,11 +26,7 @@ Projet de fin d'etudes EPITA, en partenariat avec Wavestone.
 
 ## Architecture
 
-```
-Question metier ─┐
-                 ├─► Profilage ─► ETAGE 1 ─► Artefacts JSON ─► ETAGE 2 ─► Restitution
-CSV ─────────────┘   (metadonnees)  (boucle)    (contrat)                 (front web / Streamlit)
-```
+![Architecture animee : la question et les CSV passent par le profil, puis l'etage 1 (plan, code, sandbox, critique, avec correction si le resultat est faux), puis l'etage 2 (artefacts JSON, synthese, reponse)](docs/img/architecture.gif)
 
 - **Etage 1** — boucle agentique LangGraph : planificateur -> executeur (generation de code)
   -> sandbox Docker -> critique, avec etat partage et plafond d'iterations.
