@@ -70,6 +70,7 @@ garder l'ancien modèle.
 | Date | Rôle | Candidat | Golden (verrou) | Décision |
 |---|---|---|---|---|
 | 01/12/2026 | synthèse | `qwen2.5-coder:14b` | 21/24 (22/24) | **Refusé**. Testé parce que `gemma4:e4b` se trompe de sens sur les questions fermées : « les seniors résilient-ils davantage ? » reçoit « Non… » alors que ses propres chiffres disent oui (15 conclusions justes sur 18 sur les six questions fermées, contre 18 sur 18 pour le candidat). Mais le candidat arrondit trop (2,83 % devient « 3 % »), cite le taux de rétention au lieu du taux de résiliation et traduit les noms de sous-catégories : le golden régresse. |
+| 07/12/2026 | code | `qwen2.5-coder:7b` | 45/56 (55/56) | **Refusé**. Testé parce qu'il faisait jeu égal avec le 14B sur un essai unique sans boucle (10/14, `fine-tuning-resultats.md`), pour moitié moins de mémoire GPU. Dans l'agent complet, il régresse dans 7 catégories sur 11 (comparaison 3/6, relation 4/6), demande plus d'essais (1,6 contre 1,1 en moyenne) et plus de temps (61 s contre 53 s par question). Le test de la critique au 7B n'a pas été fait : sans le code au 7B, le 14B reste en mémoire et il n'y a rien à gagner. |
 
 Le verrou a aussi été re-figé, sans changement de modèle, après chaque amélioration de l'agent :
 51/56 le 01/12 (golden élargi à 56 questions, `--force` car sa taille changeait), **55/56 le

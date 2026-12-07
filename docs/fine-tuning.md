@@ -94,9 +94,10 @@ questions sur un `import pandas` oublié, ce que l'agent corrige en production.
   `personality`, au format proche des jeux d'entraînement. Le 7B en perd une : sur 14 questions,
   l'écart n'est pas significatif, mais il n'y a aucun gain à défendre.
 - **Le 7B de base fait jeu égal avec le 14B de production** sur cet essai unique (10/14 chacun),
-  pour moitié moins de mémoire GPU (~4,7 Go contre ~9 Go en Q4). C'est la piste la plus utile
-  ouverte par ce travail : passer le 7B par `upgrade_model.py --role coder` (golden complet,
-  boucle de correction comprise) avant toute conclusion.
+  pour moitié moins de mémoire GPU (~4,7 Go contre ~9 Go en Q4). **Mais pas dans l'agent :**
+  passé par `upgrade_model.py --role coder` le 07/12, il tombe à 45/56 contre 55/56, et recule
+  dans 7 catégories sur 11 (`docs/modeles.md`). Un essai unique sur 14 questions ne suffit pas à
+  choisir un modèle : c'est le golden complet, boucle de correction comprise, qui décide.
 - **Le format SNCF reste l'obstacle commun** : apostrophes dans les en-têtes (`'Gare d'arrivée'`
   coupe la chaîne) et mois en texte. Aucun modèle n'en a vu à l'entraînement ; dans l'agent, ce
   sont les indices d'erreur et la boucle de correction qui les rattrapent (7/8 sur ce jeu au
