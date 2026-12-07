@@ -1,5 +1,9 @@
 # Agent Data
 
+![Une question posee dans le front : choix du jeu, plan valide par l'humain, code execute dans le sandbox, reponse chiffree et cout du run](docs/img/demo.gif)
+
+*Run reel sur `telco_churn`, modeles locaux, phase d'execution acceleree (56 s de calcul).*
+
 Systeme d'**IA agentique pour l'analyse de donnees**. Entree : une **question metier en
 langage naturel** posee par un decideur, et un ou plusieurs **jeux de donnees CSV**.
 Sortie : une **reponse analytique** (statistiques, ML, restitution) obtenue en suivant une
